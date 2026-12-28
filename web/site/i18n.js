@@ -77,7 +77,7 @@ const es = {
     circuit: "El PIC16F877 conectado a su pantalla",
     starting: "arrancando",
     caption:
-      "El circuito, en vivo. El firmware dibuja cada píxel de la pantalla, y el tablero recibe las jugadas por el puerto serie, RX y TX. A velocidad rápida, el nivel 3 piensa hasta cuatro veces más que en el chip real, y por eso juega mejor.",
+      "El circuito, en vivo. El firmware dibuja cada píxel de la pantalla, y el tablero recibe las jugadas por el puerto serie, RX y TX. A velocidad rápida, el nivel 3 piensa hasta 32 veces más que en el chip real, y por eso juega mucho mejor.",
     wholeCircuit: "Ver el circuito completo",
     source: "Código fuente y circuito",
     promotion: "Los peones siempre se convierten en dama.",

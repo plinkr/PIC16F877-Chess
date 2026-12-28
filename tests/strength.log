@@ -90,3 +90,9 @@
 2026-12-27  worktree, level 3, 29137 nodes vs UCI_Elo 2100: 500 games +175 =55 -270, 40.5%, Elo difference -67 [-95, -39]
 2026-12-27  worktree, level 3, 29137 nodes vs UCI_Elo 2300: 500 games +121 =53 -326, 29.5%, Elo difference -151 [-184, -121]
 2026-12-27  worktree, level 3: about 1984 Elo
+2026-12-28  worktree, level 3 with 16 times its time, 466192 nodes vs UCI_Elo 1900: 200 games +150 =13 -37, 78.2%, Elo difference +222 [+172, +282]
+2026-12-28  worktree, level 3 with 16 times its time, 466192 nodes vs UCI_Elo 2100: 200 games +133 =16 -51, 70.5%, Elo difference +151 [+104, +205]
+2026-12-28  worktree, level 3 with 16 times its time, 466192 nodes vs UCI_Elo 2300: 200 games +88 =29 -83, 51.2%, Elo difference +9 [-38, +56]
+2026-12-28  thinking in the turn of the opponent, 4 times the nodes if it guesses the move, vs v30chess with 4000 nodes, level 3: without it 1500 games +686 =228 -586, 53.3%, Elo difference +23 [+8, +39]; with it 1500 games +874 =183 -443, 64.4%, Elo difference +103 [+86, +120]; the change +80 +- 19 Elo
+2026-12-28  worktree, level 3 with 32 times its time and thinking in the turn of the opponent, 932384 nodes vs UCI_Elo 2100: 200 games +139 =20 -41, 74.5%, Elo difference +186 [+139, +240]
+2026-12-28  worktree, level 3 with 32 times its time and thinking in the turn of the opponent, 932384 nodes vs UCI_Elo 2300: 200 games +106 =34 -60, 61.5%, Elo difference +81 [+37, +128]

@@ -1,6 +1,7 @@
 // Emulator of the PIC16F877 for the web version: the core, the peripherals that
 // the firmware uses and the ILI9341 display. The core is a rewrite of
-// tests/pic14emu.c, and both must behave the same.
+// tests/pic14emu.c, and both must behave the same. It runs the firmware
+// translated to C, and interprets the instructions that are not there.
 //
 // Timer 1 and the serial port are fixed at the settings of main.c: 5 MHz / 8
 // and 9600 baud. Unlike on the chip, received characters are never lost.
@@ -71,7 +72,9 @@ static struct {
 } s;
 
 static uint8_t tx[256];
-static int tx_count, activity, lcd_changed;
+static int tx_count, lcd_changed;
+static int activity; // run() stops when it is not RUNNING
+static int player_turn, thinks_ahead;
 
 #define ST s.ram[STATUS]
 
@@ -132,6 +135,8 @@ static void tx_update(void) {
     }
 }
 
+// translate.py has the list of the registers that this function and
+// write_register() handle: change them together.
 static uint8_t read_register(int a) {
     switch (a) {
     case PCL:
@@ -139,10 +144,13 @@ static uint8_t read_register(int a) {
     case PORTB:
         // The firmware only reads the buttons in the turn of the player, while
         // it waits or thinks. No button is ever pressed.
-        if (s.rx_head == s.rx_tail)
-            activity = s.cycles - s.buttons_read < WAIT_LOOP_CYCLES
-                           ? WAITING
-                           : PLAYER_TURN;
+        if (s.rx_head == s.rx_tail) {
+            player_turn = 1;
+            if (s.cycles - s.buttons_read < WAIT_LOOP_CYCLES)
+                activity = WAITING;
+            else if (!thinks_ahead)
+                activity = PLAYER_TURN;
+        }
         s.buttons_read = s.cycles;
         return 0xFF;
     case PIR1:
@@ -223,14 +231,20 @@ static uint8_t rd(int f) {
     return a < 0x20 ? read_register(a) : s.ram[a];
 }
 
-static void wr(int f, uint8_t v) {
-    int a = address(f);
-    if (a == EECON1 && (v & EE_RD)) {
+static void write_eecon1(uint8_t v) {
+    if (v & EE_RD) {
         if (!(v & EEPGD))
             s.ram[EEDATA] = eeprom[s.ram[EEADR]];
         v &= ~EE_RD;
     }
-    if (a >= 0x20)
+    s.ram[EECON1] = v;
+}
+
+static void wr(int f, uint8_t v) {
+    int a = address(f);
+    if (a == EECON1)
+        write_eecon1(v);
+    else if (a >= 0x20)
         s.ram[a] = v;
     else if (a)
         write_register(a, v);
@@ -421,6 +435,27 @@ static void step(void) {
     }
 }
 
+// The firmware as functions of C, many times faster than step(). build.sh makes
+// firmware.c with translate.py.
+#include "translation.h"
+#include "firmware.c"
+
+// Runs the translation from s.pc. Returns 0 if the interpreter has to run the
+// next instruction.
+static int run_translation(uint64_t end) {
+    int ran = 0;
+    fetch();
+    g.pc = s.pc;
+    g.end = end;
+    only_interpreter = 0;
+    while (
+        g.cycles < end && activity == RUNNING && !only_interpreter && resume())
+        ran = 1;
+    store();
+    s.pc = (uint16_t)g.pc;
+    return ran && !only_interpreter;
+}
+
 // Power-up. The firmware takes its random numbers from timer 1, so a different
 // timer_start gives different openings.
 void EXPORT(reset)(uint32_t timer_start) {
@@ -435,8 +470,22 @@ void EXPORT(reset)(uint32_t timer_start) {
 
 // Runs for that many cycles, or until the firmware looks for an answer of the
 // player. Returns RUNNING, PLAYER_TURN if the firmware may go on thinking, or
-// WAITING if it does nothing else.
+// WAITING if it does nothing else. After think_ahead(1), it only stops in the
+// last case.
 int EXPORT(run)(uint32_t cycles) {
+    uint64_t end = s.cycles + cycles;
+    activity = RUNNING;
+    player_turn = 0;
+    while (s.cycles < end && activity == RUNNING)
+        if (!run_translation(end))
+            step();
+    return activity == RUNNING && player_turn ? PLAYER_TURN : activity;
+}
+
+void EXPORT(think_ahead)(int on) { thinks_ahead = on; }
+
+// Like run(), but without the translation, to test it.
+int EXPORT(interpret)(uint32_t cycles) {
     uint64_t end = s.cycles + cycles;
     activity = RUNNING;
     while (s.cycles < end && activity == RUNNING)

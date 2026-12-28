@@ -1,9 +1,10 @@
 // Runs the PIC away from the page, so the board never freezes.
 
-import { CLOCK, extraTimeFor, Pic } from "./pic.js";
+import { CLOCK, extraTimeFor, Pic, THINKING_TIME } from "./pic.js";
 
 const FRAME = 16; // ms
-const CHUNK = 100_000; // cycles
+const CHUNK = 1_000_000; // cycles
+const AHEAD = 4; // times what a move takes, in the turn of the player
 const SMOOTHING = 0.1; // weight of each frame in 'speed'
 
 let pic;
@@ -49,7 +50,9 @@ function frame() {
     if (time >= FRAME) {
       const now = ((pic.cycles - cycles) * 1000) / CLOCK / time;
       speed += (now - speed) * (speed ? SMOOTHING : 1);
-      pic.extraTime = extraTimeFor(speed);
+      const times = extraTimeFor(speed);
+      pic.extraTime = times;
+      pic.aheadLimit = AHEAD * times * THINKING_TIME * CLOCK;
     }
   }
   lastFrameStart = start;
@@ -78,7 +81,7 @@ const actions = {
   send: ({ text }) => pic.send(text),
   speed: (message) => {
     realTime = message.realTime;
-    pic.thinksAhead = realTime;
+    pic.aheadLimit = realTime ? Infinity : 0;
     if (realTime) pic.extraTime = 1;
   },
 };

@@ -8,13 +8,15 @@ export const CLOCK = 5_000_000; // instruction cycles per second
 const TIMER_WRAP = 1 << 19; // cycles
 const EEPROM = 0x2100; // where the firmware file has it, one byte per word
 const TOP_LEVEL = 3; // also the one after power-up
-const THINKING_TIME = 10; // seconds of the chip, at the top level
-const LONGEST_WAIT = 5; // seconds
+export const THINKING_TIME = 10; // seconds of the chip, at the top level
+const LONGEST_WAIT = 3; // seconds
 
 // How many times its normal time the PIC can think without a long wait, in an
 // emulator that is 'speed' times faster than the chip.
 export const extraTimeFor = (speed) =>
-  [4, 2].find((times) => (THINKING_TIME * times) / speed <= LONGEST_WAIT) ?? 1;
+  [32, 16, 8, 4, 2].find(
+    (times) => (THINKING_TIME * times) / speed <= LONGEST_WAIT,
+  ) ?? 1;
 
 // What run() of pic.c returns.
 const RUNNING = 0;
@@ -56,10 +58,8 @@ export class Pic {
   #restored = false; // since the last look at the display
   #level = TOP_LEVEL;
   #extraTime = 1;
-
-  // Whether the PIC runs in the turn of the player, when the firmware can think
-  // ahead. Faster than the chip, it would think for longer than it should.
-  thinksAhead = false;
+  #aheadLimit = 0;
+  #turnStart = 0;
 
   static async load(wasm, hex, random = Math.random) {
     const { instance } = await WebAssembly.instantiate(wasm);
@@ -90,12 +90,20 @@ export class Pic {
     this.#divideTimer();
   }
 
+  // For how many cycles the PIC runs in each turn of the player, when the
+  // firmware can think ahead.
+  set aheadLimit(cycles) {
+    this.#aheadLimit = cycles;
+    this.#wasm.think_ahead(cycles ? 1 : 0);
+  }
+
   // Whether run() has nothing to do.
   get idle() {
     if (this.#queue.length) return false;
     return (
       this.#activity === WAITING ||
-      (this.#activity === PLAYER_TURN && !this.thinksAhead)
+      (this.#activity === PLAYER_TURN &&
+        this.cycles - this.#turnStart >= this.#aheadLimit)
     );
   }
 
@@ -154,7 +162,7 @@ export class Pic {
     while (!this.idle && this.cycles < end) {
       if (this.#activity !== RUNNING && this.#queue.length) this.#next();
       else this.#activity = this.#wasm.run(end - this.cycles);
-      if (this.#activity !== RUNNING) this.#playerTurn = true;
+      if (this.#activity !== RUNNING && !this.#playerTurn) this.#startTurn();
       this.#read(lines);
     }
     return lines;
@@ -181,7 +189,13 @@ export class Pic {
     this.#line = "";
     this.#queue.length = 0;
     this.#activity = activity;
-    this.#playerTurn = activity !== RUNNING;
+    this.#playerTurn = false;
+    if (activity !== RUNNING) this.#startTurn();
+  }
+
+  #startTurn() {
+    this.#playerTurn = true;
+    this.#turnStart = this.cycles;
   }
 
   #state() {

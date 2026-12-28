@@ -10,7 +10,7 @@ You can play either side. The PIC answers in up to 10 seconds, depending on the 
 
 You can [play it in your browser](https://plinkr.github.io/PIC16F877-Chess/). The
 [web version](web/README.md) runs the same firmware in an emulator, and at its fast speed level 3 thinks
-for longer and plays better.
+for longer and plays much better.
 
 ## Quick start
 
@@ -173,9 +173,11 @@ time of each level, against Stockfish 19 limited with `UCI_Elo`. Level 3 scored 
 52% against 1900, 41% against 2100 and 30% against 2300, in 500 games each. Expect an error of about
 150 points, and more in levels 1 and 2.
 
-At the fast speed of the web version, level 3 has up to 4 times as long to think. With 4 times, it
-reaches about 2100: 83%, 66%, 58% and 46% against the same opponents, measured with the version before
-the last improvements. [Measuring the strength](tests/strength.md) explains how to repeat it.
+At the fast speed of the web version, level 3 has up to 32 times as long to think. With 32 times, and
+also thinking in the turn of the player, it scored 75% against 2100 and 62% against 2300, in 200 games
+each. That is about 240 points more than the chip, whose figures do not count the turn of the player.
+
+[Measuring the strength](tests/strength.md) explains how to repeat the games.
 
 ## Real hardware
 

@@ -59,8 +59,10 @@ was measured again after that. The results of levels 1 and 2 are the ones of the
 an earlier version of the engine. Stockfish adds randomness to its moves, so the numbers change a little
 each time.
 
-To rate the fast speed of the web version, add `--nodes` to the first command, with 4 times the nodes per
-move that `tests/match.py speed` prints.
+To rate the fast speed of the web version, add `--nodes` to the first command, with 32 times the nodes per
+move that `tests/match.py speed` prints. The result is lower than the one in the README, because
+`match.py` does not simulate the thinking in the turn of the player. That was worth about 80 Elo in a
+separate test, which is in `tests/strength.log`.
 
 `UCI_Elo` is anchored to the CCRL Blitz list. A limited Stockfish plays well and sometimes blunders,
 unlike a real player of that rating, so each opponent gives a different estimate. The result is the

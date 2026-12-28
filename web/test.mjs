@@ -118,8 +118,8 @@ test("the level sets the thinking time", async () => {
 });
 
 test("a fast emulator gives extra time to the top level", async () => {
+  assert.equal(extraTimeFor(200), 32);
   assert.equal(extraTimeFor(20), 4);
-  assert.equal(extraTimeFor(5), 2);
   assert.equal(extraTimeFor(2), 1);
 
   const { pic, game, finish } = await setup();
@@ -242,12 +242,12 @@ test("the PIC thinks ahead at the real speed", async () => {
   finish();
   assert.ok(!pic.thinkingAhead);
 
-  pic.thinksAhead = true;
+  pic.aheadLimit = Infinity;
   run(15 * CLOCK);
   assert.ok(game.canMove && pic.thinkingAhead);
 
   // It answers at once to the move that it expects.
-  pic.thinksAhead = false;
+  pic.aheadLimit = 0;
   const times = game.chess.moves({ verbose: true }).map(({ from, to }) => {
     game.move(from, to);
     finish();
@@ -258,9 +258,25 @@ test("the PIC thinks ahead at the real speed", async () => {
   assert.equal(times.filter((time) => time < 2).length, 1, times.join());
 });
 
+test("the PIC stops thinking ahead at its limit", async () => {
+  const { pic, game, finish } = await setup();
+  game.start("w");
+  game.move("a2", "a3"); // out of the opening book
+  finish();
+  const turn = pic.cycles;
+  pic.aheadLimit = 20 * CLOCK;
+  assert.ok(pic.thinkingAhead);
+  finish();
+  const time = (pic.cycles - turn) / CLOCK;
+  assert.ok(time >= 20 && time < 20.1, `${time} seconds`);
+  game.move("h2", "h3");
+  finish();
+  assert.ok(game.canMove);
+});
+
 test("the PIC only waits when it has nothing to think about", async () => {
   const { pic, game, finish } = await setup();
-  pic.thinksAhead = true;
+  pic.aheadLimit = Infinity;
   game.start("w"); // in the opening book
   finish();
   game.setLevel(1);
@@ -279,6 +295,37 @@ test("the openings change", async () => {
     first.add(game.chess.history()[0]);
   }
   assert.ok(first.size > 1, [...first].join());
+});
+
+test("the translated firmware does the same as the interpreter", async () => {
+  // The same firmware twice, with the same random numbers and the same texts.
+  const load = async () => {
+    const { exports } = (await WebAssembly.instantiate(wasm)).instance;
+    new Pic(exports, hex, () => 0.37);
+    return exports;
+  };
+  const [fast, slow] = [await load(), await load()];
+  const state = ({ memory, state_buffer, state_size }) =>
+    Buffer.from(memory.buffer, state_buffer(), state_size());
+  const random = generator(1);
+
+  // The two sides of the board, a move at each level and a new game.
+  for (const text of ["", "a2a4", "l", "h2h4", "l", "xp", "l", "n", "b1a3"]) {
+    for (const pic of [fast, slow])
+      for (const char of text) pic.receive(char.charCodeAt(0));
+    let waits = 0;
+    const end = fast.cycles() + 12 * CLOCK;
+    while (waits < 20 && fast.cycles() < end) {
+      const cycles = 1 + Math.floor(random() ** 4 * 1_000_000);
+      if (fast.run(cycles)) waits++;
+      // They can stop some cycles apart, so one of them goes on alone.
+      const ahead = fast.cycles() - slow.cycles();
+      slow.interpret(Math.max(ahead, 1));
+      const behind = slow.cycles() - fast.cycles();
+      if (behind > 0) fast.interpret(behind);
+      assert.ok(state(fast).equals(state(slow)), `at ${fast.cycles()} cycles`);
+    }
+  }
 });
 
 test("the display shows the board", async () => {

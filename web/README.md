@@ -34,7 +34,7 @@ chess.js. It takes about a minute. After each change of the firmware, build the 
 
 | File | Contents |
 |---|---|
-| `pic.c` | Emulator: the core, timer 1, the serial port and the ILI9341 |
+| `pic.c` | Emulator: the core, timer 1, the serial port, the EEPROM and the ILI9341 |
 | `site/pic.js` | Loads the emulator and talks to it through the serial port |
 | `site/worker.js` | Runs the PIC in a Web Worker |
 | `site/game.js` | State of the game, undo and draws |
@@ -46,10 +46,12 @@ chess.js. It takes about a minute. After each change of the firmware, build the 
   always in English, because the text is in the firmware.
 - The page follows the game only through the serial port, never by RAM address, because the addresses
   change when the firmware is rebuilt. A new firmware works if its messages do not change.
-- The PIC measures its thinking time with its own clock. At full speed it plays the same moves, only
-  sooner.
-- At the real speed, the PIC also thinks in the turn of the player, as on the chip. At full speed it does
-  not: it would use a whole processor core and think for much longer than the chip.
+- The PIC measures its thinking time with timer 1. At the fast speed and level 3, `pic.c` runs that timer
+  4 times slower, so the PIC thinks for 40 seconds of its time, about 3 on a computer, and plays better
+  than the chip. If the browser would need more than 5 seconds for that, the timer runs 2 times slower, or
+  at its normal speed. Levels 1 and 2, and the real speed, play like the chip.
+- At the real speed, the PIC also thinks in the turn of the player, as on the chip. At the fast speed it
+  does not: it would use a whole processor core and think for much longer than the chip.
 - When the PIC only waits for a move, the emulator stops and does not use the processor.
 - chess.js shows the legal moves and detects the draws that the firmware does not. The PIC chooses its
   own moves and checks yours.

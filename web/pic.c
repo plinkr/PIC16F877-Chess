@@ -21,8 +21,13 @@
 #define TXREG 0x19
 #define RCREG 0x1A
 #define TRISB 0x86
+#define EEDATA 0x10C
+#define EEADR 0x10D
+#define EECON1 0x18C
 
 #define TMR1IF 0x01
+#define EE_RD 0x01
+#define EEPGD 0x80
 #define TXIF 0x10
 #define RCIF 0x20
 #define CHAR_CYCLES 5200    // 10 bits at 9600 baud
@@ -48,10 +53,14 @@ enum { RUNNING, PLAYER_TURN, WAITING };
 #define ILI_MEMORY_WRITE 0x2C
 
 static uint16_t rom[8192];
+static uint8_t eeprom[256]; // the firmware only reads it
 
 // The whole state of the PIC is here, so a copy of it is a saved game.
 static struct {
-    uint64_t cycles, timer_offset, timer_wraps, shift_end, buttons_read;
+    uint64_t cycles, timer_wraps, shift_end, buttons_read;
+    // Timer 1 was timer_start when 'cycles' was timer_since.
+    uint64_t timer_start, timer_since;
+    uint32_t timer_divider;
     uint16_t pc, stack[8];
     uint8_t sp, w, ram[512];
     uint8_t tx_waiting; // TXREG holds a character behind the one being sent
@@ -112,7 +121,9 @@ static void lcd_clock(uint8_t old, uint8_t portc) {
     }
 }
 
-static uint64_t timer(void) { return s.cycles - 1 + s.timer_offset; }
+static uint64_t timer(void) {
+    return s.timer_start + (s.cycles - s.timer_since) / s.timer_divider;
+}
 
 static void tx_update(void) {
     if (s.tx_waiting && s.cycles > s.shift_end) {
@@ -214,6 +225,11 @@ static uint8_t rd(int f) {
 
 static void wr(int f, uint8_t v) {
     int a = address(f);
+    if (a == EECON1 && (v & EE_RD)) {
+        if (!(v & EEPGD))
+            s.ram[EEDATA] = eeprom[s.ram[EEADR]];
+        v &= ~EE_RD;
+    }
     if (a >= 0x20)
         s.ram[a] = v;
     else if (a)
@@ -406,13 +422,14 @@ static void step(void) {
 }
 
 // Power-up. The firmware takes its random numbers from timer 1, so a different
-// timer_offset gives different openings.
-void EXPORT(reset)(uint32_t timer_offset) {
+// timer_start gives different openings.
+void EXPORT(reset)(uint32_t timer_start) {
     __builtin_memset(&s, 0, sizeof s);
     ST = 0x18;
     s.ram[TRISB] = 0xFF;
-    s.timer_offset = timer_offset;
-    s.timer_wraps = timer_offset >> TIMER_WRAP_SHIFT;
+    s.timer_start = timer_start;
+    s.timer_wraps = timer_start >> TIMER_WRAP_SHIFT;
+    s.timer_divider = 1;
     lcd_changed = 1;
 }
 
@@ -429,7 +446,15 @@ int EXPORT(run)(uint32_t cycles) {
 
 // The PIC is stopped while it waits for the player, but its random numbers need
 // a timer that goes on.
-void EXPORT(advance_timer)(uint32_t cycles) { s.timer_offset += cycles; }
+void EXPORT(advance_timer)(uint32_t cycles) { s.timer_start += cycles; }
+
+// Makes timer 1 run that many times slower than on the chip. The firmware
+// measures its thinking time with it, so it thinks for longer.
+void EXPORT(divide_timer)(uint32_t divider) {
+    s.timer_start = timer();
+    s.timer_since = s.cycles;
+    s.timer_divider = divider;
+}
 
 void EXPORT(receive)(int c) { s.rx[s.rx_head++ % sizeof s.rx] = (uint8_t)c; }
 
@@ -448,6 +473,7 @@ int EXPORT(take_lcd_changed)(void) {
 
 double EXPORT(cycles)(void) { return (double)s.cycles; }
 uint16_t* EXPORT(rom_buffer)(void) { return rom; }
+uint8_t* EXPORT(eeprom_buffer)(void) { return eeprom; }
 uint8_t* EXPORT(tx_buffer)(void) { return tx; }
 uint16_t* EXPORT(lcd_buffer)(void) { return s.lcd; }
 void* EXPORT(state_buffer)(void) { return &s; }

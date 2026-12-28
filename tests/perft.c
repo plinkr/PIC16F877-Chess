@@ -131,9 +131,9 @@ int main(void) {
     int bad = 0;
     game_init();
     int book = check_book(0);
-    printf("%s opening book: %d moves\n", book == sizeof BOOK ? "OK  " : "FAIL",
+    printf("%s opening book: %d moves\n", book == BOOK_SIZE ? "OK  " : "FAIL",
            book);
-    bad += book != sizeof BOOK;
+    bad += book != BOOK_SIZE;
     level = LEVELS;
     for (unsigned i = 0; i < sizeof T / sizeof *T; i++) {
         load_fen(T[i].fen);

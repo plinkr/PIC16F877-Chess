@@ -74,3 +74,19 @@
 2026-12-25  worktree, level 6, 28864 nodes vs UCI_Elo 2300: 500 games +138 =52 -310, 32.8%, Elo difference -125 [-155, -96]
 2026-12-25  worktree, level 6: about 1993 Elo
 2026-12-26  From here on there are 3 levels, which play like the old ones: 1 is the old 2, 2 is the old 4 and 3 is the old 6
+2026-12-27  4a0c2c5 with 2 times the nodes vs itself, 57728 vs 28864 nodes: 600 games +318 =135 -147, 64.2%, Elo difference +102 [+79, +126]
+2026-12-27  4a0c2c5 with 4 times the nodes vs itself, 115456 vs 28864 nodes: 400 games +278 =68 -54, 78.0%, Elo difference +220 [+187, +257]
+2026-12-27  4a0c2c5 with 8 times the nodes vs itself, 230912 vs 28864 nodes: 240 games +191 =38 -11, 87.5%, Elo difference +338 [+288, +402]
+2026-12-27  4a0c2c5, level 3 with 4 times its time, 115208 nodes vs UCI_Elo 1700: 500 games +406 =22 -72, 83.4%, Elo difference +280 [+242, +326]
+2026-12-27  4a0c2c5, level 3 with 4 times its time, 115208 nodes vs UCI_Elo 1900: 500 games +309 =46 -145, 66.4%, Elo difference +118 [+88, +150]
+2026-12-27  4a0c2c5, level 3 with 4 times its time, 115208 nodes vs UCI_Elo 2100: 500 games +262 =59 -179, 58.3%, Elo difference +58 [+30, +87]
+2026-12-27  4a0c2c5, level 3 with 4 times its time, 115208 nodes vs UCI_Elo 2300: 500 games +188 =87 -225, 46.3%, Elo difference -26 [-55, +3]
+2026-12-27  4a0c2c5, level 3 with 4 times its time: about 2134 Elo
+2026-12-27  tables for the opening vs the version before them, level 3, equal time: 1424 games +567 =394 -463, 53.7%, Elo difference +25 [+10, +40]. BETTER (0 vs 10 Elo)
+2026-12-27  mate a lone king, and remember 8 own moves, vs the version before it, level 3, equal time: 376 games +148 =94 -134, 51.9%, Elo difference +13 [+1, +25]. BETTER (-5 vs 5 Elo)
+2026-12-27  worktree and 4a0c2c5 vs v30chess with 4000 nodes, level 3: 4a0c2c5 4000 games +1775 =670 -1555, 52.8%, Elo difference +19 [+9, +29]; worktree 4000 games +1952 =581 -1467, 56.1%, Elo difference +42 [+33, +52]; the change +23 +- 13 Elo
+2026-12-27  worktree, level 3, 29137 nodes vs UCI_Elo 1700: 500 games +343 =23 -134, 70.9%, Elo difference +155 [+122, +190]
+2026-12-27  worktree, level 3, 29137 nodes vs UCI_Elo 1900: 500 games +238 =47 -215, 52.3%, Elo difference +16 [-13, +45]
+2026-12-27  worktree, level 3, 29137 nodes vs UCI_Elo 2100: 500 games +175 =55 -270, 40.5%, Elo difference -67 [-95, -39]
+2026-12-27  worktree, level 3, 29137 nodes vs UCI_Elo 2300: 500 games +121 =53 -326, 29.5%, Elo difference -151 [-184, -121]
+2026-12-27  worktree, level 3: about 1984 Elo

@@ -61,7 +61,7 @@ ALPHAH  equ 0x79
 SCOREL  equ 0x7A
 SCOREH  equ 0x7B
 PLY     equ 0x7C
-ENDGAME equ 0x7D
+PHASE   equ 0x7D
 
 ; asm_work in engine.c, used in different ways by the generator and by make() and unmake().
 LASTF   equ 0x60                ; the last move returned
@@ -141,7 +141,7 @@ PIECE_KEY MACRO piece,temp
 
 SELECT_VALUES MACRO
     movlw high(values_mg)
-    addwf ENDGAME,w             ; values_eg is 256 words after
+    addwf PHASE,w               ; the tables of each phase are 256 words after the last ones
     movwf PCLATH
     ENDM
 
@@ -174,6 +174,48 @@ _value_asm:
     movwf KEY
     GOTO(square_value)
 
+; W = the step from ASQ towards the square in W, or jumps to 'none' if they do not share a line. Leaves
+; in PAIR the entry of TABLE_LINES for these two squares. Uses TMP.
+LINE_STEP MACRO none
+    LOCAL up,done
+    movwf TMP
+    movlw high(lines)
+    movwf PCLATH
+    movf ASQ,w
+    subwf TMP,w
+    btfss CARRY
+    GOTO(up)
+    addlw low(lines)
+    CALL(lookup)
+    movwf PAIR
+    andlw 0x0F
+    btfsc ZERO
+    GOTO(none)
+    GOTO(done)
+up:
+    sublw low(lines)
+    CALL(lookup)
+    movwf PAIR
+    andlw 0x0F
+    btfsc ZERO
+    GOTO(none)
+    sublw 0
+done:
+    ENDM
+
+; ASQ = address of the king of SIDE, ABY = the other color.
+OWN_KING MACRO
+    movf KINGW,w
+    btfss WHITE_MOVES
+    movf KINGB,w
+    addlw BOARD0
+    movwf ASQ
+    movlw COLORS
+    xorwf SIDE,w
+    movwf ABY
+    ENDM
+
+; The gaps between the tables hold routines that fit in them.
     ORG 0x20                    ; the types start at 1
 values_mg:
     TABLE_MG
@@ -206,11 +248,159 @@ lose_castling:
     bcf ECREG,3
     return
 
+line_none:
+    retlw 0
+; W = 1 if a sliding piece of ABY attacks ASQ along the line that goes through the square in W. Also
+; sets PAIR, and uses TMP and STEP.
+line_attacked:
+    LINE_STEP line_none
+line_walk:
+    movwf STEP
+    movf ASQ,w
+    movwf FSR
+    movf STEP,w
+line_next:
+    addwf FSR,f
+    movf INDF,f
+    btfsc ZERO
+    GOTO(line_next)
+    movf INDF,w
+    xorwf ABY,w
+    xorlw QUEEN
+    btfsc ZERO
+    retlw 1
+    xorlw QUEEN^ROOK
+    btfsc PAIR,6                ; diagonal
+    xorlw ROOK^BISHOP
+    btfsc ZERO
+    retlw 1
+    retlw 0
+
     ORG 0x120
 values_eg:
     TABLE_EG
 
-    ORG 0x200+BOARD0            ; the index is the address of the square
+; W = 1 if SIDE is in check. The last move, the one of ply - 1, was made when it was not in check, so
+; it is enough to look at the piece that moved and at the line that it left.
+_checked:
+    BANK3
+    OWN_KING
+    movf PLY,w
+    btfsc ZERO
+    GOTO(attacked)
+    addlw STCAP-1
+    movwf FSR
+    movlw COLORS
+    andwf INDF,w
+    xorlw SPECIAL
+    btfsc ZERO
+    GOTO(attacked)
+    movlw low(STFROM-STCAP)
+    addwf FSR,f
+    movlw BOARD0
+    addwf INDF,w
+    CALL(line_attacked)
+    andlw 1
+    btfss ZERO
+    retlw 1
+    movlw STTO-1
+    addwf PLY,w
+    movwf FSR
+    movlw BOARD0
+    addwf INDF,w
+    movwf FSR
+    btfsc INDF,2                ; a sliding piece
+    GOTO(line_attacked)
+    btfsc INDF,1
+    GOTO(checked_knight)
+    movf FSR,w                  ; a pawn: the distance to the king, forwards
+    subwf ASQ,w
+    btfsc WHITE_ATTACKS
+    sublw 0
+    xorlw 9
+    btfsc ZERO
+    retlw 1
+    xorlw 9^11
+    btfsc ZERO
+    retlw 1
+    retlw 0
+checked_knight:
+    btfsc INDF,0                ; a king
+    retlw 0
+    movf FSR,w
+    CALL(line_attacked)         ; only for PAIR: the answer is 0
+    btfsc PAIR,7
+    retlw 1
+    retlw 0
+
+    ORG 0x220
+values_op:
+    TABLE_OP
+
+; Fills the cells around the board, before the first move. They need a value without a color, different
+; from 0. The first four above the board are the registers EEDATA, EEADR, EEDATH and EEADRH. EEADRH has
+; only 5 bits, so the value is a type that does not exist. book_byte() in engine.c, which reads the
+; EEPROM, writes it again. Below the board there is st_move_count.
+;
+; The cell after the border looks like an own piece of type 0 for both sides, to stop the quiet moves.
+; Its address, 0x170, is a mirror of 0x70. SimulIDE does not know that when FSR is used, so it must be
+; written with FSR too.
+NO_MOVES equ 0x20
+_init_border:
+    BANK3
+    movlw low(_border_top-4)
+    movwf FSR
+border_above:
+    movlw 7
+    movwf INDF
+    incf FSR,f
+    movf FSR,w
+    xorlw BOARD0
+    btfss ZERO
+    GOTO(border_above)
+    movlw BOARDEND
+    movwf FSR
+border_below:
+    movlw NO_MOVES
+    movwf INDF
+    incf FSR,f
+    movf FSR,w
+    xorlw low(_border_end)
+    btfss ZERO
+    GOTO(border_below)
+    movlw COLORS
+    movwf INDF
+    return
+
+; Leaves in the first two bytes of asm_work the hash of the position. See hash_board() in engine.c.
+_hash_board:
+    BANK3
+    movf SIDE,w
+    movwf LASTF
+    clrf LASTT
+    movlw BOARD0
+    movwf FSR
+hash_next:
+    bcf CARRY
+    rlf LASTF,f
+    rlf LASTT,f
+    btfss CARRY
+    GOTO(hash_piece)
+    movlw 0x21
+    xorwf LASTF,f
+    movlw 0x10
+    xorwf LASTT,f
+hash_piece:
+    movf INDF,w
+    xorwf LASTF,f
+    incf FSR,f
+    movf FSR,w
+    xorlw BOARDEND
+    btfss ZERO
+    GOTO(hash_next)
+    return
+
+    ORG 0x300+BOARD0            ; the index is the address of the square
 indexes:
     TABLE_IDX
 lines:
@@ -322,128 +512,6 @@ att_top:
     GOTO(att_down)
 att_yes:
     retlw 1
-
-; W = the step from ASQ towards the square in W, or jumps to 'none' if they do not share a line. Leaves
-; in PAIR the entry of TABLE_LINES for these two squares. Uses TMP.
-LINE_STEP MACRO none
-    LOCAL up,done
-    movwf TMP
-    movlw high(lines)
-    movwf PCLATH
-    movf ASQ,w
-    subwf TMP,w
-    btfss CARRY
-    GOTO(up)
-    addlw low(lines)
-    CALL(lookup)
-    movwf PAIR
-    andlw 0x0F
-    btfsc ZERO
-    GOTO(none)
-    GOTO(done)
-up:
-    sublw low(lines)
-    CALL(lookup)
-    movwf PAIR
-    andlw 0x0F
-    btfsc ZERO
-    GOTO(none)
-    sublw 0
-done:
-    ENDM
-
-line_none:
-    retlw 0
-; W = 1 if a sliding piece of ABY attacks ASQ along the line that goes through the square in W. Also
-; sets PAIR, and uses TMP and STEP.
-line_attacked:
-    LINE_STEP line_none
-line_walk:
-    movwf STEP
-    movf ASQ,w
-    movwf FSR
-    movf STEP,w
-line_next:
-    addwf FSR,f
-    movf INDF,f
-    btfsc ZERO
-    GOTO(line_next)
-    movf INDF,w
-    xorwf ABY,w
-    xorlw QUEEN
-    btfsc ZERO
-    retlw 1
-    xorlw QUEEN^ROOK
-    btfsc PAIR,6                ; diagonal
-    xorlw ROOK^BISHOP
-    btfsc ZERO
-    retlw 1
-    retlw 0
-
-; ASQ = address of the king of SIDE, ABY = the other color.
-OWN_KING MACRO
-    movf KINGW,w
-    btfss WHITE_MOVES
-    movf KINGB,w
-    addlw BOARD0
-    movwf ASQ
-    movlw COLORS
-    xorwf SIDE,w
-    movwf ABY
-    ENDM
-
-; W = 1 if SIDE is in check. The last move, the one of ply - 1, was made when it was not in check, so
-; it is enough to look at the piece that moved and at the line that it left.
-_checked:
-    BANK3
-    OWN_KING
-    movf PLY,w
-    btfsc ZERO
-    GOTO(attacked)
-    addlw STCAP-1
-    movwf FSR
-    movlw COLORS
-    andwf INDF,w
-    xorlw SPECIAL
-    btfsc ZERO
-    GOTO(attacked)
-    movlw low(STFROM-STCAP)
-    addwf FSR,f
-    movlw BOARD0
-    addwf INDF,w
-    CALL(line_attacked)
-    andlw 1
-    btfss ZERO
-    retlw 1
-    movlw STTO-1
-    addwf PLY,w
-    movwf FSR
-    movlw BOARD0
-    addwf INDF,w
-    movwf FSR
-    btfsc INDF,2                ; a sliding piece
-    GOTO(line_attacked)
-    btfsc INDF,1
-    GOTO(checked_knight)
-    movf FSR,w                  ; a pawn: the distance to the king, forwards
-    subwf ASQ,w
-    btfsc WHITE_ATTACKS
-    sublw 0
-    xorlw 9
-    btfsc ZERO
-    retlw 1
-    xorlw 9^11
-    btfsc ZERO
-    retlw 1
-    retlw 0
-checked_knight:
-    btfsc INDF,0                ; a king
-    retlw 0
-    movf FSR,w
-    CALL(line_attacked)         ; only for PAIR: the answer is 0
-    btfsc PAIR,7
-    retlw 1
-    retlw 0
 
 ; Plays MVF-MVT. W is 'node', or any value with a depth of 0 or 1 if the next node is a leaf. Returns 0,
 ; without playing it, if the move leaves the king in check, or 2, also without playing it, if that leaf
@@ -1589,70 +1657,6 @@ caps_promotion:
 caps_done:
     movf FROMSQ,w
     movwf FSR
-    return
-
-    PSECT texthash,class=CODE,local,delta=2
-; Fills the cells around the board, before the first move. They need a value without a color, different
-; from 0. The first four above the board are the registers EEDATA, EEADR, EEDATH and EEADRH, which are
-; free because nothing uses the EEPROM. EEADRH has only 5 bits, so the value is a type that does not
-; exist. Below the board there is st_move_count.
-;
-; The cell after the border looks like an own piece of type 0 for both sides, to stop the quiet moves.
-; Its address, 0x170, is a mirror of 0x70. SimulIDE does not know that when FSR is used, so it must be
-; written with FSR too.
-NO_MOVES equ 0x20
-_init_border:
-    BANK3
-    movlw low(_border_top-4)
-    movwf FSR
-border_above:
-    movlw 7
-    movwf INDF
-    incf FSR,f
-    movf FSR,w
-    xorlw BOARD0
-    btfss ZERO
-    GOTO(border_above)
-    movlw BOARDEND
-    movwf FSR
-border_below:
-    movlw NO_MOVES
-    movwf INDF
-    incf FSR,f
-    movf FSR,w
-    xorlw low(_border_end)
-    btfss ZERO
-    GOTO(border_below)
-    movlw COLORS
-    movwf INDF
-    return
-
-; Leaves in the first two bytes of asm_work the hash of the position. See hash_board() in engine.c.
-_hash_board:
-    BANK3
-    movf SIDE,w
-    movwf LASTF
-    clrf LASTT
-    movlw BOARD0
-    movwf FSR
-hash_next:
-    bcf CARRY
-    rlf LASTF,f
-    rlf LASTT,f
-    btfss CARRY
-    GOTO(hash_piece)
-    movlw 0x21
-    xorwf LASTF,f
-    movlw 0x10
-    xorwf LASTT,f
-hash_piece:
-    movf INDF,w
-    xorwf LASTF,f
-    incf FSR,f
-    movf FSR,w
-    xorlw BOARDEND
-    btfss ZERO
-    GOTO(hash_next)
     return
 
     END

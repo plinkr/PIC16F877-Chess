@@ -6,6 +6,9 @@
 
 #include "engine.h"
 #include "tables.h"
+#ifdef __XC8
+#include <xc.h>
+#endif
 
 // gen.S uses these variables at these addresses. The board is in bank 2, with a
 // border that stops the sliding pieces; the rest is in bank 3 and common RAM.
@@ -26,7 +29,11 @@ uint8_t king_b AT(0x1DD);
 static int16_t score AT(0x7A);
 static int16_t alpha AT(0x78);
 static uint8_t ply AT(0x7C);
-uint8_t endgame AT(0x7D);
+uint8_t phase AT(0x7D);
+// In the order of the tables in gen.S.
+#define MIDDLEGAME 0
+#define ENDGAME 1
+#define OPENING 2
 
 #define CR_WK 1
 #define CR_WQ 2
@@ -119,6 +126,7 @@ extern void init_border(void);
 // scan of the board: see init_border() in gen.S.
 uint8_t border_top[7] AT(0x110);
 uint8_t border_end AT(0x70);
+#define BORDER 7 // the value that init_border() gives to the first cells
 #define board_hash (*(uint16_t*)asm_work)
 extern uint8_t value_asm(uint8_t pc);
 // The flag of the same name in gen.S.
@@ -134,7 +142,9 @@ static uint8_t value(uint8_t pc, uint8_t sq) {
     if (pc & BLACK)
         i ^= 28;
     i += (uint8_t)(((pc & 7) - 1) << 5);
-    return endgame ? VALUE_EG[i] : VALUE_MG[i];
+    if (phase == OPENING)
+        return VALUE_OP[i];
+    return phase == ENDGAME ? VALUE_EG[i] : VALUE_MG[i];
 }
 
 static uint8_t attacked(uint8_t sq, uint8_t by) {
@@ -603,12 +613,16 @@ static void hash_board(void) {
 }
 #endif
 
-// Fingerprints of the last positions of the game. Without them the engine
-// repeats moves in won positions. The search only looks at them after a root
-// move, because hash_board() is slow.
+// Fingerprints of the positions after the last moves of the engine. Without
+// them it repeats moves in won positions. The search only looks at them after a
+// root move, because hash_board() is slow, so the positions after the moves of
+// the player are not needed.
 #define HISTORY 8
 static uint16_t hist[HISTORY] AT(0xDC);
+// Bits 0-2: the next entry of hist. OWN_MOVE: the next move to be played comes
+// from a search.
 static uint8_t hist_pos;
+#define OWN_MOVE 0x80
 
 static uint8_t repeated(void) {
     uint8_t i;
@@ -617,6 +631,29 @@ static uint8_t repeated(void) {
         if (hist[i] == board_hash)
             return 1;
     return 0;
+}
+
+// Whether the other side only has the king. Then the king of the engine has to
+// come closer, or it does not find the mate.
+static uint8_t bare_king;
+
+// Rows plus columns between the kings.
+static uint8_t king_distance(void) {
+    uint8_t a = king_w, b = king_b, rows = 0;
+    while (a >= 10) {
+        a -= 10;
+        rows++;
+    }
+    while (b >= 10) {
+        b -= 10;
+        rows--;
+    }
+    a -= b;
+    if (a & 0x80)
+        a = -a;
+    if (rows & 0x80)
+        rows = -rows;
+    return a + rows;
 }
 
 static int16_t beta;
@@ -698,7 +735,7 @@ enter: // a node with some depth left
                     v = beta;
                     goto leave;
                 }
-            } else if (!endgame && score >= beta &&
+            } else if (phase != ENDGAME && score >= beta &&
                        (st_node[ply - 1] & PH_MASK) != PH_NULL) {
                 st_captured[ply] = SPECIAL; // null move
                 st_ec[ply] = ec;
@@ -828,6 +865,10 @@ play:
             goto pop_all;
         goto next;
     }
+    // The score is incremental, so all the positions after this move get this
+    // too. Here it is the score of the other side.
+    if (ply == 0 && bare_king)
+        score += (uint8_t)(king_distance() << 1);
     depth_left--;
     if (depth_left && move_count != NO_MOVES + 1) {
         st_captured[ply] |= F_NULL_WINDOW;
@@ -962,7 +1003,7 @@ static void set_king(uint8_t sq, uint8_t pc) {
         king_b = sq;
 }
 
-// The values depend on 'endgame', which is only updated here, so the score must
+// The values depend on 'phase', which is only updated here, so the score must
 // be recomputed.
 static void refresh(void) {
     uint8_t sq, pc, t, heavy = 0;
@@ -978,19 +1019,57 @@ static void refresh(void) {
         else if (t == KNIGHT || t == BISHOP)
             heavy++;
     }
-    endgame = (heavy <= 8);
+    phase = MIDDLEGAME;
+    if (heavy <= 8)
+        phase = ENDGAME;
+    if (heavy > 20)
+        phase = OPENING;
     score = 0;
+    bare_king = 1;
     for (sq = 0; sq != SQ_END; sq++) {
         pc = bd[sq];
         if (!(pc & 7))
             continue;
         if (pc & side)
             score += value(pc, sq);
-        else
+        else {
             score -= value(pc, sq);
+            if ((pc & 7) != KING)
+                bare_king = 0;
+        }
     }
     ply = 0;
 }
+
+// The opening book is a tree in preorder, with one byte per move: the replies
+// to a move come right after it, and then the alternatives to that move. A move
+// is stored as its number in the order of the generator, captures first, so
+// book.h must be rebuilt if that order changes. On the PIC it is in the EEPROM.
+#define BOOK_MOVE 0x3F
+#define BOOK_LEAF 0x40 // the line ends here
+#define BOOK_LAST 0x80 // no more alternatives to this move
+#ifdef NO_BOOK
+static const uint8_t BOOK[NONE];
+#else
+#include "book.h"
+#endif
+uint8_t book_pos;
+
+#ifdef __XC8
+static uint8_t book_byte(uint8_t entry) {
+    uint8_t b;
+    EEADR = entry;
+    EECON1bits.EEPGD = 0;
+    EECON1bits.RD = 1;
+    b = EEDATA;
+    // These registers are part of the border of the board.
+    EEADR = BORDER;
+    EEDATA = BORDER;
+    return b;
+}
+#else
+#define book_byte(entry) BOOK[entry]
+#endif
 
 static const uint8_t BACK_RANK[8] = {
     ROOK, KNIGHT, BISHOP, QUEEN, KING, BISHOP, KNIGHT, ROOK};
@@ -1014,29 +1093,18 @@ void game_init(void) {
     }
     side = WHITE;
     book_pos = 0;
+    // The EEPROM is blank if only the flash was programmed.
+    if (book_byte(0) == NONE)
+        book_pos = NONE;
     ec = CR_WK | CR_WQ | CR_BK | CR_BQ;
     for (i = 0; i != HISTORY; i++)
         hist[i] = 0;
     refresh();
 }
 
-// The opening book is a tree in preorder, with one byte per move: the replies
-// to a move come right after it, and then the alternatives to that move. A move
-// is stored as its number in the order of the generator, captures first, so
-// book.h must be rebuilt if that order changes.
-#define BOOK_MOVE 0x3F
-#define BOOK_LEAF 0x40 // the line ends here
-#define BOOK_LAST 0x80 // no more alternatives to this move
-#ifdef NO_BOOK
-static const uint8_t BOOK[NONE];
-#else
-#include "book.h"
-#endif
-uint8_t book_pos;
-
 // Leaves in mv_from and mv_to the move of a book entry.
 static void book_move(uint8_t entry) {
-    uint8_t mode, n = BOOK[entry] & BOOK_MOVE;
+    uint8_t mode, n = book_byte(entry) & BOOK_MOVE;
     for (mode = G_CAPS; mode <= G_QUIET; mode++) {
         mv_from = NONE;
         while (gen(mode))
@@ -1048,14 +1116,14 @@ static void book_move(uint8_t entry) {
 // Returns the next alternative to a book entry that is not BOOK_LAST. It skips
 // the replies in between; 'lists' counts the lists of moves still open.
 static uint8_t book_next(uint8_t entry) {
-    uint8_t b = BOOK[entry], lists = 0;
+    uint8_t b = book_byte(entry), lists = 0;
     for (;;) {
         if (!(b & BOOK_LEAF))
             lists++;
         entry++;
         if (!lists)
             return entry;
-        b = BOOK[entry];
+        b = book_byte(entry);
         if (b & BOOK_LAST)
             lists--;
     }
@@ -1069,11 +1137,11 @@ static uint8_t book_follow(void) {
     while (entry != NONE) {
         book_move(entry);
         if (mv_from == from && mv_to == to) {
-            if (!(BOOK[entry] & BOOK_LEAF))
+            if (!(book_byte(entry) & BOOK_LEAF))
                 next = entry + 1;
             break;
         }
-        if (BOOK[entry] & BOOK_LAST)
+        if (book_byte(entry) & BOOK_LAST)
             break;
         entry = book_next(entry);
     }
@@ -1092,9 +1160,12 @@ uint8_t try_move(void) {
     if (!make(F_CHECK))
         return 0;
     book_pos = next;
-    hash_board();
-    hist[hist_pos] = board_hash;
-    hist_pos = (hist_pos + 1) & (HISTORY - 1);
+    if (hist_pos & OWN_MOVE) {
+        hist_pos &= HISTORY - 1;
+        hash_board();
+        hist[hist_pos] = board_hash;
+        hist_pos = (hist_pos + 1) & (HISTORY - 1);
+    }
     return 1;
 }
 
@@ -1132,11 +1203,14 @@ void think(void) {
         // openings.txt explains this choice to its editors: keep it in sync.
         i = book_pos;
         for (d = random_byte() & 3; d; d--)
-            i = (BOOK[i] & BOOK_LAST) ? book_pos : book_next(i);
+            i = (book_byte(i) & BOOK_LAST) ? book_pos : book_next(i);
         book_move(i);
         return;
     }
     refresh();
+    // The depth of the weaker levels is not enough to find the mate.
+    if (bare_king)
+        max = LEVEL_DEPTH[LEVELS - 1];
     // At depth 1 there is nothing to go on with.
     if (!(think_mode & TM_RESUME) || think_depth == 1) {
         for (i = 0; i != MAXPLY; i++)
@@ -1173,5 +1247,8 @@ void think(void) {
     }
     mv_from = best_from;
     mv_to = best_to;
+    hist_pos |= OWN_MOVE;
+    if (think_mode & TM_PLAYER)
+        hist_pos &= U(~OWN_MOVE);
     think_mode = 0;
 }

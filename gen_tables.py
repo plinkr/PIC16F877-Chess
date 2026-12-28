@@ -3,12 +3,13 @@
 
 A value is material plus position, in units of 5 centipawns so that it fits in 8 bits. The tables
 are symmetric left to right, so each piece has 8 ranks x 4 files (a to d), starting at the
-opponent's side. There is one set for the middlegame and one for endgames.
+opponent's side. There is one set for the opening, one for the middlegame and one for the endgame.
 
 The numbers come from a logistic regression (Texel tuning) on 747,000 quiet positions from the
-engine's own games, scored by Stockfish 19 at 700 nodes. It was the second round: the first one
-started from Tomasz Michniewski's Simplified Evaluation Function. The regression must stay close to
-the previous tables. With more freedom the error is lower, but the engine plays worse.
+engine's own games, scored by Stockfish 19 at 700 nodes. The first round started from Tomasz
+Michniewski's Simplified Evaluation Function, and the third one split the opening from the
+middlegame. The regression must stay close to the previous tables. With more freedom the error is
+lower, but the engine plays worse.
 """
 
 import os
@@ -16,42 +17,60 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 T = {
+    "PAWN_OP": """
+         20  20  20  20     32  27  28  32     16  24  18  26     11  22  19  24
+          9  18  18  21     11  20  17  15      8  19  17  11     20  20  20  20""",
+    "KNIGHT_OP": """
+         42  55  55  57     56  62  65  62     56  76  71  77     62  63  66  70
+         60  61  64  65     59  64  65  63     59  57  64  62     55  59  56  59""",
+    "KING_OP": """
+         44  42  42  40     44  42  42  40     43  42  42  40     44  42  41  40
+         44  44  40  38     48  43  39  32     56  59  52  45     62  68  55  60""",
+    "BISHOP_OP": """
+         64  61  64  64     63  70  70  66     73  76  77  76     72  74  72  75
+         69  69  74  74     69  72  71  69     69  74  71  71     65  67  69  65""",
+    "ROOK_OP": """
+        104 100 101 101     99  98 103 105     99 102 100 102     99  94 102  98
+         95  89  96  93     92  94  91  90     89  92  96  98     96  93  96  95""",
+    "QUEEN_OP": """
+        185 191 192 192    185 187 195 194    190 195 192 199    194 185 191 191
+        191 189 190 190    188 192 190 189    187 191 194 191    186 189 189 191""",
     "PAWN_MG": """
-         20  20  20  20    33  27  29  32    17  24  21  26    14  21  20  22
-         12  18  17  20    13  20  16  15    11  20  16  11    20  20  20  20""",
+         20  20  20  20     35  25  29  31     17  23  21  24     15  19  19  19
+         13  18  15  19     13  19  15  16     13  19  16  12     20  20  20  20""",
     "KNIGHT_MG": """
-         45  55  56  57    56  61  64  63    56  71  70  74    63  63  69  71
-         60  63  65  67    58  65  65  65    58  59  63  62    54  58  58  58""",
+         41  55  55  56     56  62  64  64     56  71  70  75     65  65  72  73
+         61  64  67  70     57  65  64  67     60  60  62  62     54  56  60  58""",
     "KING_MG": """
-         44  42  42  40    44  42  42  40    43  42  42  40    44  42  42  40
-         45  44  42  41    49  46  44  40    56  58  51  45    56  61  50  55""",
+         44  42  42  40     44  42  43  40     40  42  42  40     43  42  42  40
+         44  44  42  41     49  48  47  45     55  57  54  49     54  58  49  52""",
     "BISHOP_MG": """
-         62  62  64  64    64  68  69  66    70  71  74  73    69  72  72  74
-         65  69  72  74    67  70  69  69    66  70  67  68    64  66  65  63""",
+         62  60  64  63     65  68  69  67     70  71  75  72     70  71  72  74
+         65  70  71  74     69  69  69  70     67  68  67  67     65  67  62  63""",
     "ROOK_MG": """
-        101 100 101 101   101 102 104 105    99 102 101 102    99  98 102 101
-         96  94  97  98    93  96  96  95    89  94  96  97    95  93  96  96""",
+        102 101 103 103    100 101 103 104     99 102 101 101     98  98 101 101
+         94  94  96  98     92  96  96  96     88  94  96  96     92  92  95  95""",
     "QUEEN_MG": """
-        187 190 191 192   186 189 195 193   189 194 194 198   192 188 194 193
-        189 191 190 192   190 190 191 189   187 189 192 190   186 186 187 189""",
+        188 193 194 196    187 189 196 195    190 195 196 200    191 191 196 195
+        189 193 191 194    192 190 192 191    186 189 191 190    186 184 186 188""",
     "PAWN_EG": """
-         22  22  22  22    43  43  42  40    31  31  27  29    22  23  20  20
-         20  21  19  19    19  21  18  19    19  21  20  19    22  22  22  22""",
+         22  22  22  22     41  42  41  39     30  30  26  28     22  22  20  20
+         20  20  19  19     18  20  18  18     19  21  19  18     22  22  22  22""",
     "KNIGHT_EG": """
-         49  56  58  57    55  59  63  63    58  64  67  65    57  61  65  66
-         57  61  64  66    56  60  63  64    55  60  62  59    53  55  56  58""",
+         45  56  58  57     54  58  63  63     58  63  67  65     56  60  64  66
+         57  60  64  65     55  59  63  64     54  60  61  59     52  55  56  57""",
     "KING_EG": """
-         41  44  45  47    48  50  51  51    48  54  53  48    47  53  53  55
-         43  51  51  52    43  47  50  51    45  46  48  48    41  44  43  43""",
+         42  45  46  48     50  51  51  51     49  55  52  47     47  54  52  54
+         43  50  51  52     43  47  49  51     45  46  47  48     41  43  42  43""",
     "BISHOP_EG": """
-         62  64  63  62    62  65  67  64    63  65  66  65    63  66  65  67
-         63  64  66  66    62  64  66  67    64  62  65  63    59  64  58  61""",
+         62  64  62  61     62  64  67  64     63  64  66  65     63  66  65  67
+         63  63  66  66     61  63  65  66     63  62  64  63     58  64  58  60""",
     "ROOK_EG": """
-        107 105 106 106   105 106 107 107   105 105 106 105   103 105 105 104
-        101 102 103 104   100 101 101 102    97 100 102 100    98 100 102 101""",
+        107 106 106 107    105 106 107 107    105 105 107 106    103 105 106 104
+        101 103 103 104    100 101 101 102     97 100 102 100     98 100 102 101""",
     "QUEEN_EG": """
-        184 188 189 190   190 190 191 192   190 191 192 192   191 191 192 193
-        190 190 192 192   188 191 192 193   188 190 191 190   186 188 188 190""",
+        183 188 190 191    191 190 192 193    191 192 193 193    192 192 193 195
+        191 191 193 193    188 191 193 194    188 190 191 190    186 188 188 191""",
 }
 
 # In the order of the piece types in engine.h.
@@ -75,18 +94,18 @@ out = [
     "",
     "#ifndef __XC8    // the PIC uses tables.inc",
 ]
-for label, phase in (("VALUE_MG", "_MG"), ("VALUE_EG", "_EG")):
-    out.append(f"static const uint8_t {label}[192] = {{")
+for phase in ("MG", "EG", "OP"):
+    out.append(f"static const uint8_t VALUE_{phase}[192] = {{")
     flat: list[int] = []
     for name in PIECES:
-        v = [int(x) for x in T[name + phase].split()]
+        v = [int(x) for x in T[f"{name}_{phase}"].split()]
         assert len(v) == 32 and all(0 <= x <= 255 for x in v), name
         flat += v
         out.append(f"  // {name}")
         for r in range(0, 32, 8):
             out.append("  " + ",".join(f"{x:3d}" for x in v[r : r + 8]) + ",")
     out.append("};")
-    asm_table("TABLE_MG" if label == "VALUE_MG" else "TABLE_EG", flat)
+    asm_table(f"TABLE_{phase}", flat)
 
 # Square (rank * 10 + file) to table index, for White. Black flips the rank with index ^ 28.
 idx = [r * 4 + min(c, 7 - c) if c < 8 else 0 for r in range(8) for c in range(10)][:78]

@@ -2,7 +2,8 @@
 // emulator stops if the calls nest more than 8 levels, which build.sh cannot
 // check inside gen.S. The C engine follows each game and checks every answer.
 // In some games the player takes a while to answer, so that the PIC thinks in
-// the meantime, and often plays the move that the PIC expects.
+// the meantime, and often plays the move that the PIC expects. In a few games
+// the EEPROM is blank, and the PIC has to play without the opening book.
 //   gcc -O2 -w -o build/play tests/play.c
 //   build/play build/main.hex build/main.sym
 #include <unistd.h>
@@ -14,9 +15,15 @@
 #undef C
 #undef Z
 #undef DC
+#undef EEDATA
+#undef EEADR
+#undef EECON1
+#undef EEPGD
+#undef RD
 #include "../engine.c"
 
 #define GAMES 40
+#define GAMES_WITHOUT_BOOK 4 // the last ones
 #define MOVES_PER_GAME 12
 #define TIMEOUT 150000000 // cycles, 30 s
 
@@ -203,6 +210,8 @@ static void play(int pic_is_white) {
     int after_hit = 0;
     reset();
     game_init();
+    if (eeprom[0] == 0xFF)
+        book_pos = NONE;
     received = 0;
     ask("");
     expect("YOUR TURN");
@@ -302,8 +311,11 @@ int main(int argc, char** argv) {
     srand(1);
     level = LEVELS;
     maxdepth = 0;
-    for (int game = 0; game < GAMES; game++)
+    for (int game = 0; game < GAMES; game++) {
+        if (game == GAMES - GAMES_WITHOUT_BOOK)
+            memset(eeprom, 0xFF, sizeof eeprom);
         play(game & 1);
+    }
     if (!hits)
         fail("the player never played the move that the PIC expects");
     printf("OK: %d games, %d moves, %d from the book, maximum stack depth %d\n",

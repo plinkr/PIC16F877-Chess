@@ -5,7 +5,8 @@ usage() {
     cat <<'EOF'
 Usage: ./build.sh [XC8_DIR]
 
-Builds main.hex with the MPLAB XC8 compiler.
+Builds main.hex with the MPLAB XC8 compiler, and copies the opening book to
+Chess_PIC16F877.sim2.
 
 XC8_DIR is the compiler directory, the one that contains bin/xc8-cc. Without it,
 the script uses $XC8_DIR, and then the xc8-cc found in PATH.
@@ -53,4 +54,22 @@ if grep -q "hardware stack exceeded" build/main.s; then
 fi
 
 cp build/main.hex main.hex
+
+# SimulIDE does not load the EEPROM from main.hex, only from the circuit. In main.hex, its bytes start at
+# 0x4200 and there is a 0 after each one.
+circuit=Chess_PIC16F877.sim2
+if [[ -f "$circuit" ]]; then
+    eeprom=
+    while read -r line; do
+        [[ "$line" =~ ^:..4[23]..00(.*)..$ ]] || continue
+        data="${BASH_REMATCH[1]}"
+        for ((i = 0; i < ${#data}; i += 4)); do
+            eeprom+="$((16#${data:i:2})),"
+        done
+    done <main.hex
+    [[ -n "$eeprom" ]] || die "build/main.hex has no opening book."
+    sed -i -E -e 's/ eeprom="[^"]*"//' -e 's/ saveEepr="[a-z]*"/ saveEepr="true"/' \
+        -e "s/( MainMcu=\"true\")/\1 eeprom=\"${eeprom%,}\"/" "$circuit"
+    grep -q ' saveEepr="true".* eeprom="' "$circuit" || die "the opening book is not in $circuit."
+fi
 echo "Firmware: $PWD/main.hex"

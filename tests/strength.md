@@ -54,9 +54,13 @@ tests/match.py elo --stockfish /path/to/stockfish --level 1 2 --against 1320 150
 ```
 
 The table in the README comes from these two commands, with rounded numbers; the results are in
-`tests/strength.log`. Two notes in it mark when the levels changed: from 10 to 6, and from 6 to 3. The
-results of levels 1, 2 and 3 are the ones of the old levels 2, 4 and 6, which play the same.
-Stockfish adds randomness to its moves, so the numbers change a little each time.
+`tests/strength.log`. Two notes in it mark when the levels changed: from 10 to 6, and from 6 to 3. Level 3
+was measured again after that. The results of levels 1 and 2 are the ones of the old levels 2 and 4, with
+an earlier version of the engine. Stockfish adds randomness to its moves, so the numbers change a little
+each time.
+
+To rate the fast speed of the web version, add `--nodes` to the first command, with 4 times the nodes per
+move that `tests/match.py speed` prints.
 
 `UCI_Elo` is anchored to the CCRL Blitz list. A limited Stockfish plays well and sometimes blunders,
 unlike a real player of that rating, so each opponent gives a different estimate. The result is the

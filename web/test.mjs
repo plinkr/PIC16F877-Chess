@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { Game } from "./site/game.js";
 import { LANGUAGES, pickLocale } from "./site/i18n.js";
-import { CLOCK, LCD_WIDTH, Pic } from "./site/pic.js";
+import { CLOCK, extraTimeFor, LCD_WIDTH, Pic } from "./site/pic.js";
 
 const file = (name) => new URL(`dist/${name}`, import.meta.url);
 const wasm = await readFile(file("pic.wasm"));
@@ -115,6 +115,39 @@ test("the level sets the thinking time", async () => {
   }
   assert.ok(lines.includes("LEVEL 1"));
   assert.ok(times[0] < 1.5 && times[1] > 5, `${times} seconds`);
+});
+
+test("a fast emulator gives extra time to the top level", async () => {
+  assert.equal(extraTimeFor(20), 4);
+  assert.equal(extraTimeFor(5), 2);
+  assert.equal(extraTimeFor(2), 1);
+
+  const { pic, game, finish } = await setup();
+  const think = () => {
+    game.move("a2", "a3"); // out of the opening book
+    finish();
+    return game.lastThink.cycles / CLOCK;
+  };
+  pic.extraTime = 4;
+  game.start("w");
+  let time = think();
+  assert.ok(time > 38 && time < 44, `${time} seconds at level 3`);
+
+  // Undo brings back the timer of the saved state, but not its speed.
+  pic.extraTime = 1;
+  game.undo();
+  time = think();
+  assert.ok(time > 9 && time < 12, `${time} seconds without extra time`);
+
+  pic.extraTime = 4;
+  game.undo();
+  game.setLevel(1);
+  time = think();
+  assert.ok(time < 1.5, `${time} seconds at level 1`);
+  game.undo();
+  game.setLevel(3);
+  time = think();
+  assert.ok(time > 38 && time < 44, `${time} seconds back at level 3`);
 });
 
 test("undo goes back to the same position of the PIC", async () => {

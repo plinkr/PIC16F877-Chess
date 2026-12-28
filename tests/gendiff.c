@@ -57,7 +57,7 @@ static void fail(const char* what) {
 #define ALPHA 0x78
 #define SCORE 0x7A
 #define PLY 0x7C
-#define ENDGAME 0x7D
+#define PHASE 0x7D
 
 static void put_state(void) {
     // Around the board, any value without a color and different from 0 is
@@ -80,7 +80,7 @@ static void put_state(void) {
     memcpy(ram + ALPHA, &alpha, 2);
     memcpy(ram + SCORE, &score, 2);
     ram[PLY] = ply;
-    ram[ENDGAME] = endgame;
+    ram[PHASE] = phase;
 }
 
 // Compares everything, except the move and the variables that are not used
@@ -183,7 +183,7 @@ int main(int argc, char** argv) {
             uint8_t list[256][2];
             int cnt = 0;
             uint8_t chk = checked();
-            endgame = rand() & 1;
+            phase = rand() % 3;
             for (int m = 0; m < 5; m++) {
                 static const uint8_t MODES[5] = {
                     G_CAPS, G_QUIET, G_BETTER, G_WORSE, G_GOOD};

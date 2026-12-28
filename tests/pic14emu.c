@@ -1,4 +1,5 @@
-// Cycle-exact emulator of the PIC16F877 core, without peripherals.
+// Cycle-exact emulator of the PIC16F877 core, without peripherals except the
+// reads of the EEPROM.
 //   gcc -O2 -w -o build/pic14emu tests/pic14emu.c
 //   build/pic14emu firmware.hex firmware.sym [hex_address length]
 // Runs until the firmware raises RB7. Prints the time spent in each function
@@ -10,13 +11,18 @@
 #include <stdint.h>
 
 static uint16_t rom[8192];
-static uint8_t ram[512], w;
+static uint8_t ram[512], w, eeprom[256];
 static uint16_t stack[8], pc;
 static uint8_t sp;
 static uint64_t cyc, prof[8192];
 static int depth, maxdepth;
 
 #define ST ram[3]
+#define EEDATA ram[0x10C]
+#define EEADR ram[0x10D]
+#define EECON1 0x18C
+#define EEPGD 0x80
+#define RD 0x01
 #define C 1
 #define DC 2
 #define Z 4
@@ -54,6 +60,11 @@ static void wr(int f, uint8_t v) {
     if (a == 2) {
         pc = (ram[10] & 0x1F) << 8 | v;
         cyc++;
+    }
+    if (a == EECON1 && (v & RD)) {
+        if (!(v & EEPGD))
+            EEDATA = eeprom[EEADR];
+        ram[a] = v & ~RD;
     }
 }
 static void flag(int bit, int on) {
@@ -305,6 +316,7 @@ int main(int argc, char** argv) {
                "length]\n");
         return 1;
     }
+    memset(eeprom, 0xFF, sizeof eeprom);
     FILE* f = open_file(argv[1]);
     while (fgets(l, sizeof l, f)) {
         unsigned len, ad, ty, i, lo, hi;
@@ -316,6 +328,8 @@ int main(int argc, char** argv) {
                 sscanf(l + 9 + i * 2, "%2x%2x", &lo, &hi);
                 if ((ad + i) / 2 < 8192)
                     rom[(ad + i) / 2] = hi << 8 | lo;
+                else if ((ad + i) / 2 >> 8 == 0x21)
+                    eeprom[(ad + i) / 2 & 0xFF] = lo;
             }
     }
     fclose(f);

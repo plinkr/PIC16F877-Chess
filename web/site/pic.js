@@ -6,13 +6,23 @@ export const LCD_HEIGHT = 320;
 export const CLOCK = 5_000_000; // instruction cycles per second
 
 const TIMER_WRAP = 1 << 19; // cycles
+const EEPROM = 0x2100; // where the firmware file has it, one byte per word
+const TOP_LEVEL = 3; // also the one after power-up
+const THINKING_TIME = 10; // seconds of the chip, at the top level
+const LONGEST_WAIT = 5; // seconds
+
+// How many times its normal time the PIC can think without a long wait, in an
+// emulator that is 'speed' times faster than the chip.
+export const extraTimeFor = (speed) =>
+  [4, 2].find((times) => (THINKING_TIME * times) / speed <= LONGEST_WAIT) ?? 1;
 
 // What run() of pic.c returns.
 const RUNNING = 0;
 const PLAYER_TURN = 1;
 const WAITING = 2;
 
-function loadHex(text, rom) {
+function loadHex(text, rom, eeprom) {
+  eeprom.fill(0xff);
   let base = 0;
   for (const line of text.split(/\r?\n/)) {
     if (!line.startsWith(":")) continue;
@@ -27,8 +37,10 @@ function loadHex(text, rom) {
     if (type !== 0 || base) continue;
     for (let i = 0; i < length; i += 2) {
       const word = ((high << 8) + low + i) >> 1;
-      // The configuration word is above the flash.
+      // The configuration word is between the flash and the EEPROM.
       if (word < rom.length) rom[word] = data[i] | (data[i + 1] << 8);
+      else if (word >= EEPROM && word < EEPROM + eeprom.length)
+        eeprom[word - EEPROM] = data[i];
     }
   }
 }
@@ -42,6 +54,8 @@ export class Pic {
   #activity = RUNNING;
   #playerTurn = false;
   #restored = false; // since the last look at the display
+  #level = TOP_LEVEL;
+  #extraTime = 1;
 
   // Whether the PIC runs in the turn of the player, when the firmware can think
   // ahead. Faster than the chip, it would think for longer than it should.
@@ -55,12 +69,25 @@ export class Pic {
   constructor(wasm, hex, random) {
     this.#wasm = wasm;
     this.#random = random;
-    loadHex(hex, new Uint16Array(wasm.memory.buffer, wasm.rom_buffer(), 8192));
+    const { memory, rom_buffer, eeprom_buffer } = wasm;
+    loadHex(
+      hex,
+      new Uint16Array(memory.buffer, rom_buffer(), 8192),
+      new Uint8Array(memory.buffer, eeprom_buffer(), 256),
+    );
     this.reset();
   }
 
   get cycles() {
     return this.#wasm.cycles();
+  }
+
+  // At the top level, the PIC thinks for this many times its normal time. The
+  // other levels are weaker on purpose.
+  set extraTime(times) {
+    if (times === this.#extraTime) return;
+    this.#extraTime = times;
+    this.#divideTimer();
   }
 
   // Whether run() has nothing to do.
@@ -87,6 +114,8 @@ export class Pic {
     this.#wasm.reset(this.#random() * TIMER_WRAP);
     this.#wasm.take_tx();
     this.#saved.clear();
+    this.#level = TOP_LEVEL;
+    this.#divideTimer();
     this.#clear(RUNNING);
   }
 
@@ -109,7 +138,10 @@ export class Pic {
       this.#queue.length = pending;
       return;
     }
-    this.#state().set(this.#saved.get(key));
+    const { state, level } = this.#saved.get(key);
+    this.#state().set(state);
+    this.#level = level;
+    this.#divideTimer();
     this.#wasm.take_tx();
     this.#clear(PLAYER_TURN);
     this.#restored = true;
@@ -157,10 +189,17 @@ export class Pic {
     return new Uint8Array(memory.buffer, state_buffer(), state_size());
   }
 
+  #divideTimer() {
+    this.#wasm.divide_timer(this.#level === TOP_LEVEL ? this.#extraTime : 1);
+  }
+
   #next() {
     const { key, text } = this.#queue.shift();
     if (text === undefined) {
-      this.#saved.set(key, this.#state().slice());
+      this.#saved.set(key, {
+        state: this.#state().slice(),
+        level: this.#level,
+      });
       return;
     }
     // The PIC stops while it only waits, and the firmware chooses the openings
@@ -181,6 +220,11 @@ export class Pic {
     for (const byte of bytes) {
       if (byte === 10) {
         lines.push({ text: this.#line, cycles: this.cycles });
+        const [, level] = this.#line.match(/^LEVEL (\d)$/) ?? [];
+        if (level) {
+          this.#level = Number(level);
+          this.#divideTimer();
+        }
         this.#line = "";
       } else if (byte >= 32) this.#line += String.fromCharCode(byte);
     }

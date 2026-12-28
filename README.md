@@ -9,7 +9,8 @@ port. The circuit runs in [SimulIDE](https://github.com/Arcachofo/SimulIDE-dev).
 You can play either side. The PIC answers in up to 10 seconds, depending on the level.
 
 You can [play it in your browser](https://plinkr.github.io/PIC16F877-Chess/). The
-[web version](web/README.md) runs the same firmware in an emulator.
+[web version](web/README.md) runs the same firmware in an emulator, and at its fast speed level 3 thinks
+for longer and plays better.
 
 ## Quick start
 
@@ -80,9 +81,10 @@ Pass the compiler directory, the one that contains `bin/xc8-cc`:
 ```
 
 You can set `XC8_DIR` instead, or have `xc8-cc` in `PATH`. `XC8_DFP` overrides the location of the
-device pack. The result is `main.hex`.
+device pack. The result is `main.hex`. The script also copies the opening book to
+`Chess_PIC16F877.sim2`, because SimulIDE does not load the EEPROM from `main.hex`.
 
-The firmware uses 99.2% of the flash and 99% of the RAM.
+The firmware uses 99% of the flash, 99.2% of the RAM and 96.9% of the EEPROM.
 
 ## Tests
 
@@ -130,6 +132,11 @@ The search is an iterative deepening alpha-beta with aspiration and null windows
 null move, futility pruning, killer moves and a quiescence search. It visits about 2,900 positions per
 second.
 
+The evaluation is the value of each piece on each square, with a set of tables for the opening, one for
+the middlegame and one for the endgame. The PIC chooses the set before each search. If you only have
+your king left, it also prefers the moves that leave the two kings closer, because without that it often
+fails to find the mate.
+
 Three limits of the chip shape the code:
 
 - **RAM.** There are no move lists and no transposition table. The generator finds the move that comes
@@ -137,7 +144,8 @@ Three limits of the chip shape the code:
 - **Hardware stack.** Calls can only nest 8 levels, so the search is a loop, not a recursive function.
   `build.sh` fails if the C code goes over that depth, but it does not see the calls inside `gen.S`.
   `tests/play.c` does.
-- **Flash.** The sprites are compressed, and most pieces store only their left half.
+- **Flash.** The sprites are compressed, and most pieces store only their left half. The opening book is
+  in the EEPROM.
 
 To change the tables or the sprites, edit the Python script and run it. `gen_pieces.py` needs NumPy,
 SciPy, Pillow and the Chess Merida Unicode and DejaVu Sans Bold fonts; their paths are at the top of
@@ -149,6 +157,8 @@ To change the openings, edit `openings.txt` and run this. The book holds up to 2
 gcc -O2 -o build/gen_book gen_book.c && build/gen_book < openings.txt > build/book.h && mv build/book.h book.h
 ```
 
+Then run `build.sh`, which puts the new book in `main.hex` and in the circuit.
+
 ## Strength
 
 | Level | Approximate Elo |
@@ -159,15 +169,23 @@ gcc -O2 -o build/gen_book gen_book.c && build/gen_book < openings.txt > build/bo
 
 These figures are on the CCRL Blitz scale, which rates engines, and are not comparable with FIDE or
 Lichess ratings. They come from games on a PC, with the number of positions that the PIC searches in the
-time of each level, against Stockfish 19 limited with `UCI_Elo`. Level 3 scored 68% against 1700,
-56% against 1900, 40% against 2100 and 33% against 2300, in 500 games each. Expect an error of about
+time of each level, against Stockfish 19 limited with `UCI_Elo`. Level 3 scored 71% against 1700,
+52% against 1900, 41% against 2100 and 30% against 2300, in 500 games each. Expect an error of about
 150 points, and more in levels 1 and 2.
-[Measuring the strength](tests/strength.md) explains how to repeat it.
+
+At the fast speed of the web version, level 3 has up to 4 times as long to think. With 4 times, it
+reaches about 2100: 83%, 66%, 58% and 46% against the same opponents, measured with the version before
+the last improvements. [Measuring the strength](tests/strength.md) explains how to repeat it.
 
 ## Real hardware
 
 The firmware has only run in SimulIDE and in emulators. The wiring is at the top of `main.c`. The
 ILI9341 works at 3.3 V, so a PIC at 5 V needs level shifting.
+
+Program the EEPROM too: `main.hex` has the opening book for it. If the EEPROM is blank, the game works,
+but the PIC thinks from the first move and its openings hardly change. The same happens in a SimulIDE
+circuit of your own, unless you copy the `saveEepr` and `eeprom` attributes of the PIC from
+`Chess_PIC16F877.sim2`.
 
 ## License
 

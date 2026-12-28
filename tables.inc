@@ -4,71 +4,75 @@ TABLE_MG MACRO
     retlw 20
     retlw 20
     retlw 20
-    retlw 33
-    retlw 27
+    retlw 35
+    retlw 25
     retlw 29
-    retlw 32
+    retlw 31
     retlw 17
+    retlw 23
+    retlw 21
     retlw 24
-    retlw 21
-    retlw 26
-    retlw 14
-    retlw 21
-    retlw 20
-    retlw 22
-    retlw 12
-    retlw 18
-    retlw 17
-    retlw 20
-    retlw 13
-    retlw 20
-    retlw 16
     retlw 15
-    retlw 11
-    retlw 20
+    retlw 19
+    retlw 19
+    retlw 19
+    retlw 13
+    retlw 18
+    retlw 15
+    retlw 19
+    retlw 13
+    retlw 19
+    retlw 15
     retlw 16
-    retlw 11
+    retlw 13
+    retlw 19
+    retlw 16
+    retlw 12
     retlw 20
     retlw 20
     retlw 20
     retlw 20
-    retlw 45
+    retlw 41
+    retlw 55
     retlw 55
     retlw 56
-    retlw 57
     retlw 56
-    retlw 61
+    retlw 62
     retlw 64
-    retlw 63
+    retlw 64
     retlw 56
     retlw 71
     retlw 70
-    retlw 74
-    retlw 63
-    retlw 63
-    retlw 69
-    retlw 71
-    retlw 60
-    retlw 63
+    retlw 75
     retlw 65
+    retlw 65
+    retlw 72
+    retlw 73
+    retlw 61
+    retlw 64
     retlw 67
-    retlw 58
+    retlw 70
+    retlw 57
     retlw 65
-    retlw 65
-    retlw 65
-    retlw 58
-    retlw 59
-    retlw 63
+    retlw 64
+    retlw 67
+    retlw 60
+    retlw 60
+    retlw 62
     retlw 62
     retlw 54
-    retlw 58
-    retlw 58
+    retlw 56
+    retlw 60
     retlw 58
     retlw 44
     retlw 42
     retlw 42
     retlw 40
     retlw 44
+    retlw 42
+    retlw 43
+    retlw 40
+    retlw 40
     retlw 42
     retlw 42
     retlw 40
@@ -77,229 +81,225 @@ TABLE_MG MACRO
     retlw 42
     retlw 40
     retlw 44
-    retlw 42
-    retlw 42
-    retlw 40
-    retlw 45
     retlw 44
     retlw 42
     retlw 41
     retlw 49
-    retlw 46
-    retlw 44
-    retlw 40
-    retlw 56
-    retlw 58
-    retlw 51
+    retlw 48
+    retlw 47
     retlw 45
-    retlw 56
-    retlw 61
-    retlw 50
     retlw 55
+    retlw 57
+    retlw 54
+    retlw 49
+    retlw 54
+    retlw 58
+    retlw 49
+    retlw 52
     retlw 62
-    retlw 62
+    retlw 60
     retlw 64
-    retlw 64
-    retlw 64
+    retlw 63
+    retlw 65
     retlw 68
     retlw 69
-    retlw 66
+    retlw 67
+    retlw 70
+    retlw 71
+    retlw 75
+    retlw 72
+    retlw 70
+    retlw 71
+    retlw 72
+    retlw 74
+    retlw 65
     retlw 70
     retlw 71
     retlw 74
-    retlw 73
-    retlw 69
-    retlw 72
-    retlw 72
-    retlw 74
-    retlw 65
-    retlw 69
-    retlw 72
-    retlw 74
-    retlw 67
-    retlw 70
     retlw 69
     retlw 69
-    retlw 66
+    retlw 69
     retlw 70
     retlw 67
     retlw 68
-    retlw 64
-    retlw 66
+    retlw 67
+    retlw 67
     retlw 65
+    retlw 67
+    retlw 62
     retlw 63
+    retlw 102
     retlw 101
+    retlw 103
+    retlw 103
     retlw 100
     retlw 101
-    retlw 101
-    retlw 101
-    retlw 102
+    retlw 103
     retlw 104
-    retlw 105
     retlw 99
     retlw 102
     retlw 101
-    retlw 102
-    retlw 99
-    retlw 98
-    retlw 102
     retlw 101
-    retlw 96
-    retlw 94
-    retlw 97
     retlw 98
-    retlw 93
-    retlw 96
-    retlw 96
-    retlw 95
-    retlw 89
+    retlw 98
+    retlw 101
+    retlw 101
+    retlw 94
     retlw 94
     retlw 96
-    retlw 97
+    retlw 98
+    retlw 92
+    retlw 96
+    retlw 96
+    retlw 96
+    retlw 88
+    retlw 94
+    retlw 96
+    retlw 96
+    retlw 92
+    retlw 92
     retlw 95
-    retlw 93
-    retlw 96
-    retlw 96
-    retlw 187
-    retlw 190
-    retlw 191
-    retlw 192
-    retlw 186
-    retlw 189
-    retlw 195
-    retlw 193
-    retlw 189
-    retlw 194
-    retlw 194
-    retlw 198
-    retlw 192
+    retlw 95
     retlw 188
-    retlw 194
     retlw 193
+    retlw 194
+    retlw 196
+    retlw 187
+    retlw 189
+    retlw 196
+    retlw 195
+    retlw 190
+    retlw 195
+    retlw 196
+    retlw 200
+    retlw 191
+    retlw 191
+    retlw 196
+    retlw 195
+    retlw 189
+    retlw 193
+    retlw 191
+    retlw 194
+    retlw 192
+    retlw 190
+    retlw 192
+    retlw 191
+    retlw 186
     retlw 189
     retlw 191
     retlw 190
-    retlw 192
-    retlw 190
-    retlw 190
-    retlw 191
-    retlw 189
-    retlw 187
-    retlw 189
-    retlw 192
-    retlw 190
     retlw 186
+    retlw 184
     retlw 186
-    retlw 187
-    retlw 189
+    retlw 188
     ENDM
 TABLE_EG MACRO
     retlw 22
     retlw 22
     retlw 22
     retlw 22
-    retlw 43
-    retlw 43
+    retlw 41
     retlw 42
-    retlw 40
-    retlw 31
-    retlw 31
-    retlw 27
-    retlw 29
+    retlw 41
+    retlw 39
+    retlw 30
+    retlw 30
+    retlw 26
+    retlw 28
     retlw 22
-    retlw 23
+    retlw 22
     retlw 20
     retlw 20
     retlw 20
-    retlw 21
+    retlw 20
     retlw 19
     retlw 19
-    retlw 19
-    retlw 21
+    retlw 18
+    retlw 20
+    retlw 18
     retlw 18
     retlw 19
-    retlw 19
     retlw 21
-    retlw 20
     retlw 19
+    retlw 18
     retlw 22
     retlw 22
     retlw 22
     retlw 22
-    retlw 49
+    retlw 45
     retlw 56
     retlw 58
     retlw 57
-    retlw 55
-    retlw 59
+    retlw 54
+    retlw 58
     retlw 63
     retlw 63
     retlw 58
-    retlw 64
+    retlw 63
     retlw 67
     retlw 65
-    retlw 57
-    retlw 61
-    retlw 65
-    retlw 66
-    retlw 57
-    retlw 61
-    retlw 64
-    retlw 66
     retlw 56
     retlw 60
+    retlw 64
+    retlw 66
+    retlw 57
+    retlw 60
+    retlw 64
+    retlw 65
+    retlw 55
+    retlw 59
     retlw 63
     retlw 64
-    retlw 55
+    retlw 54
     retlw 60
-    retlw 62
+    retlw 61
     retlw 59
-    retlw 53
+    retlw 52
     retlw 55
     retlw 56
-    retlw 58
-    retlw 41
-    retlw 44
+    retlw 57
+    retlw 42
     retlw 45
-    retlw 47
+    retlw 46
     retlw 48
     retlw 50
     retlw 51
     retlw 51
-    retlw 48
-    retlw 54
-    retlw 53
-    retlw 48
-    retlw 47
-    retlw 53
-    retlw 53
-    retlw 55
-    retlw 43
     retlw 51
+    retlw 49
+    retlw 55
+    retlw 52
+    retlw 47
+    retlw 47
+    retlw 54
+    retlw 52
+    retlw 54
+    retlw 43
+    retlw 50
     retlw 51
     retlw 52
     retlw 43
     retlw 47
-    retlw 50
+    retlw 49
     retlw 51
     retlw 45
     retlw 46
-    retlw 48
+    retlw 47
     retlw 48
     retlw 41
-    retlw 44
     retlw 43
+    retlw 42
     retlw 43
     retlw 62
     retlw 64
-    retlw 63
     retlw 62
+    retlw 61
     retlw 62
-    retlw 65
+    retlw 64
     retlw 67
     retlw 64
     retlw 63
-    retlw 65
+    retlw 64
     retlw 66
     retlw 65
     retlw 63
@@ -307,39 +307,39 @@ TABLE_EG MACRO
     retlw 65
     retlw 67
     retlw 63
-    retlw 64
-    retlw 66
-    retlw 66
-    retlw 62
-    retlw 64
-    retlw 66
-    retlw 67
-    retlw 64
-    retlw 62
-    retlw 65
     retlw 63
-    retlw 59
+    retlw 66
+    retlw 66
+    retlw 61
+    retlw 63
+    retlw 65
+    retlw 66
+    retlw 63
+    retlw 62
+    retlw 64
+    retlw 63
+    retlw 58
     retlw 64
     retlw 58
-    retlw 61
+    retlw 60
+    retlw 107
+    retlw 106
+    retlw 106
     retlw 107
     retlw 105
     retlw 106
-    retlw 106
-    retlw 105
-    retlw 106
     retlw 107
     retlw 107
     retlw 105
     retlw 105
+    retlw 107
     retlw 106
-    retlw 105
     retlw 103
     retlw 105
-    retlw 105
+    retlw 106
     retlw 104
     retlw 101
-    retlw 102
+    retlw 103
     retlw 103
     retlw 104
     retlw 100
@@ -354,30 +354,30 @@ TABLE_EG MACRO
     retlw 100
     retlw 102
     retlw 101
-    retlw 184
+    retlw 183
     retlw 188
-    retlw 189
-    retlw 190
-    retlw 190
     retlw 190
     retlw 191
-    retlw 192
+    retlw 191
     retlw 190
-    retlw 191
     retlw 192
-    retlw 192
-    retlw 191
+    retlw 193
     retlw 191
     retlw 192
     retlw 193
-    retlw 190
-    retlw 190
+    retlw 193
     retlw 192
-    retlw 192
-    retlw 188
-    retlw 191
     retlw 192
     retlw 193
+    retlw 195
+    retlw 191
+    retlw 191
+    retlw 193
+    retlw 193
+    retlw 188
+    retlw 191
+    retlw 193
+    retlw 194
     retlw 188
     retlw 190
     retlw 191
@@ -385,7 +385,201 @@ TABLE_EG MACRO
     retlw 186
     retlw 188
     retlw 188
+    retlw 191
+    ENDM
+TABLE_OP MACRO
+    retlw 20
+    retlw 20
+    retlw 20
+    retlw 20
+    retlw 32
+    retlw 27
+    retlw 28
+    retlw 32
+    retlw 16
+    retlw 24
+    retlw 18
+    retlw 26
+    retlw 11
+    retlw 22
+    retlw 19
+    retlw 24
+    retlw 9
+    retlw 18
+    retlw 18
+    retlw 21
+    retlw 11
+    retlw 20
+    retlw 17
+    retlw 15
+    retlw 8
+    retlw 19
+    retlw 17
+    retlw 11
+    retlw 20
+    retlw 20
+    retlw 20
+    retlw 20
+    retlw 42
+    retlw 55
+    retlw 55
+    retlw 57
+    retlw 56
+    retlw 62
+    retlw 65
+    retlw 62
+    retlw 56
+    retlw 76
+    retlw 71
+    retlw 77
+    retlw 62
+    retlw 63
+    retlw 66
+    retlw 70
+    retlw 60
+    retlw 61
+    retlw 64
+    retlw 65
+    retlw 59
+    retlw 64
+    retlw 65
+    retlw 63
+    retlw 59
+    retlw 57
+    retlw 64
+    retlw 62
+    retlw 55
+    retlw 59
+    retlw 56
+    retlw 59
+    retlw 44
+    retlw 42
+    retlw 42
+    retlw 40
+    retlw 44
+    retlw 42
+    retlw 42
+    retlw 40
+    retlw 43
+    retlw 42
+    retlw 42
+    retlw 40
+    retlw 44
+    retlw 42
+    retlw 41
+    retlw 40
+    retlw 44
+    retlw 44
+    retlw 40
+    retlw 38
+    retlw 48
+    retlw 43
+    retlw 39
+    retlw 32
+    retlw 56
+    retlw 59
+    retlw 52
+    retlw 45
+    retlw 62
+    retlw 68
+    retlw 55
+    retlw 60
+    retlw 64
+    retlw 61
+    retlw 64
+    retlw 64
+    retlw 63
+    retlw 70
+    retlw 70
+    retlw 66
+    retlw 73
+    retlw 76
+    retlw 77
+    retlw 76
+    retlw 72
+    retlw 74
+    retlw 72
+    retlw 75
+    retlw 69
+    retlw 69
+    retlw 74
+    retlw 74
+    retlw 69
+    retlw 72
+    retlw 71
+    retlw 69
+    retlw 69
+    retlw 74
+    retlw 71
+    retlw 71
+    retlw 65
+    retlw 67
+    retlw 69
+    retlw 65
+    retlw 104
+    retlw 100
+    retlw 101
+    retlw 101
+    retlw 99
+    retlw 98
+    retlw 103
+    retlw 105
+    retlw 99
+    retlw 102
+    retlw 100
+    retlw 102
+    retlw 99
+    retlw 94
+    retlw 102
+    retlw 98
+    retlw 95
+    retlw 89
+    retlw 96
+    retlw 93
+    retlw 92
+    retlw 94
+    retlw 91
+    retlw 90
+    retlw 89
+    retlw 92
+    retlw 96
+    retlw 98
+    retlw 96
+    retlw 93
+    retlw 96
+    retlw 95
+    retlw 185
+    retlw 191
+    retlw 192
+    retlw 192
+    retlw 185
+    retlw 187
+    retlw 195
+    retlw 194
     retlw 190
+    retlw 195
+    retlw 192
+    retlw 199
+    retlw 194
+    retlw 185
+    retlw 191
+    retlw 191
+    retlw 191
+    retlw 189
+    retlw 190
+    retlw 190
+    retlw 188
+    retlw 192
+    retlw 190
+    retlw 189
+    retlw 187
+    retlw 191
+    retlw 194
+    retlw 191
+    retlw 186
+    retlw 189
+    retlw 189
+    retlw 191
     ENDM
 TABLE_IDX MACRO
     retlw 0

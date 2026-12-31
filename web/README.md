@@ -52,11 +52,12 @@ chess.js. It takes about 10 seconds. After each change of the firmware, build th
   counts the same cycles: a test compares the whole state of the PIC with the interpreter of `pic.c`, which
   still runs the few instructions that the translator does not find.
 - The PIC measures its thinking time with timer 1. At the fast speed and level 3, `pic.c` runs that timer
-  up to 32 times slower, so the PIC thinks for about 320 seconds of its time and plays much better than the
-  chip. On a laptop it takes less than 2 seconds. In a slower browser the PIC gets less time, to answer in
-  about 3 seconds. Levels 1 and 2, and the real speed, play like the chip.
+  up to 32 times slower, so the PIC thinks for about 320 seconds of its time on average and plays much
+  better than the chip. On a laptop that is less than 2 seconds. In a slower browser the PIC gets less
+  time, to answer in about 3 seconds. Levels 1 and 2, and the real speed, play like the chip.
 - At level 3, the PIC also thinks in the turn of the player, as on the chip. At the fast speed it stops
-  after 4 times what it takes for a move, so it does not use the processor for as long as the player thinks.
+  after 4 times what a move takes on average, so it does not use the processor for as long as the player
+  thinks.
 - When the PIC only waits for a move, the emulator stops and does not use the processor.
 - chess.js shows the legal moves and detects the draws that the firmware does not. The PIC chooses its
   own moves and checks yours.

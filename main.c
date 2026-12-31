@@ -104,19 +104,21 @@ static void lcd_window(uint8_t x, uint16_t y, uint8_t w, uint8_t h) {
     lcd_cmd(ILI_MEMORY_WRITE);
 }
 
+static void wait_120_ms(void) { __delay_ms(120); }
+
 static void lcd_init(void) {
     PORTC = 0x00;
     PORTD = 0x10; // CS high, RST low
     TRISD = 0x8F; // RD4, RD5 and RD6 are outputs
     // RC3 and RC5 are outputs; the USART needs RC6 and RC7 as inputs.
     TRISC = 0xD7;
-    __delay_ms(10);
+    wait_120_ms();
     LCD_RST = 1;
-    __delay_ms(120);
+    wait_120_ms();
 
     LCD_CS = 0;
     lcd_cmd(ILI_SLEEP_OUT);
-    __delay_ms(120);
+    wait_120_ms();
     lcd_cmd(ILI_PIXEL_FORMAT);
     spi_write(ILI_RGB565);
     lcd_cmd(ILI_MADCTL);
@@ -155,8 +157,12 @@ static const uint8_t SPRITE_OF[7] = {[PAWN] = 0, [KNIGHT] = 1, [BISHOP] = 2,
 // Decoder of the 4-bit runs written by gen_pieces.py.
 static const uint8_t* run_src;
 static uint8_t run_byte, run_left, run_color, run_half;
+// The last row of the sprite, for the runs of ABOVE. It shares its memory with
+// the search, which does not need it between two searches.
+extern int16_t st_alpha[MAXPLY];
+#define last_row ((uint8_t*)st_alpha)
 
-static uint8_t next_pixel(void) {
+static uint8_t next_pixel(uint8_t col) {
     if (!run_left) {
         uint8_t n;
         if (run_half ^= 1) {
@@ -164,11 +170,14 @@ static uint8_t next_pixel(void) {
             n = run_byte >> 4;
         } else
             n = run_byte & 0x0F;
-        run_left = RUNS[n & 3];
-        run_color = n >> 2;
+        n = CODES[n];
+        run_left = n & 0x0F;
+        run_color = n >> 4;
     }
     run_left--;
-    return run_color;
+    if (run_color != ABOVE)
+        last_row[col] = run_color;
+    return last_row[col];
 }
 
 static void pixel(uint8_t c) {
@@ -177,31 +186,25 @@ static void pixel(uint8_t c) {
 }
 
 static void draw_sprite(uint8_t n) {
-    uint8_t row, i, c, half[SQ_SIZE / 2];
+    uint8_t row, i, c;
     // The other pieces are symmetric, so only their left half is stored.
     uint8_t knight = (n == 1 || n == BLACK_SPRITES + 1);
 
     run_src = &SPRITES[SPRITE_START[n]];
     run_left = run_half = 0;
+    for (i = 0; i != KNIGHT_W; i++)
+        last_row[i] = 0;
     for (row = 0; row != SQ_SIZE; row++) {
-        if (row < SPRITE_FIRST_ROW || row > SPRITE_LAST_ROW) {
-            for (i = SQ_SIZE; i; i--)
-                pixel(0);
-        } else if (knight) {
-            for (i = 0; i != SQ_SIZE; i++) {
-                c = 0;
-                if ((uint8_t)(i - KNIGHT_COL) < KNIGHT_W)
-                    c = next_pixel();
-                pixel(c);
+        for (i = 0; i != SQ_SIZE; i++) {
+            c = 0;
+            if (row >= SPRITE_FIRST_ROW && row <= SPRITE_LAST_ROW) {
+                if (!knight)
+                    c = (i < SQ_SIZE / 2) ? next_pixel(i)
+                                          : last_row[SQ_SIZE - 1 - i];
+                else if ((uint8_t)(i - KNIGHT_COL) < KNIGHT_W)
+                    c = next_pixel(i - KNIGHT_COL);
             }
-        } else {
-            for (i = 0; i != SQ_SIZE / 2; i++) {
-                c = next_pixel();
-                half[i] = c;
-                pixel(c);
-            }
-            while (i)
-                pixel(half[--i]);
+            pixel(c);
         }
     }
 }
@@ -240,10 +243,10 @@ static void draw_square(uint8_t sq) {
         draw_sprite(n);
     }
     if (sq == cursor) {
-        fill_rect(x, y, SQ_SIZE, 2, C_CURSOR);
-        fill_rect(x, y + SQ_SIZE - 2, SQ_SIZE, 2, C_CURSOR);
-        fill_rect(x, y, 2, SQ_SIZE, C_CURSOR);
-        fill_rect(x + SQ_SIZE - 2, y, 2, SQ_SIZE, C_CURSOR);
+        for (n = 0; n != 2 * (SQ_SIZE - 2); n += SQ_SIZE - 2) {
+            fill_rect(x + n, y, 2, SQ_SIZE, C_CURSOR);
+            fill_rect(x, y + n, SQ_SIZE, 2, C_CURSOR);
+        }
     }
 }
 
@@ -254,10 +257,15 @@ static void draw_char(char ch, uint8_t x, uint16_t y, uint8_t zoom) {
 
     if (ch == '0')
         ch = 'O';
-    for (k = 0; letters[k] && letters[k] != ch; k++)
+    for (k = 0;; k++) {
+        glyph = letters[k];
+        if (!glyph || glyph == (uint8_t)ch)
+            break;
         addr += 7;
-    blank = !letters[k];
-    lcd_window(x, y, 8 * zoom, 8 * zoom);
+    }
+    blank = !glyph;
+    k = 8 * zoom;
+    lcd_window(x, y, k, k);
     for (r = 0; r != 8; r++) {
         glyph = 0;
         if (!blank && r != 7)
@@ -443,7 +451,7 @@ uint8_t time_up(void) {
         return 1;
     if (think_mode & TM_ENDLESS)
         return 0;
-    return ticks == 0;
+    return ticks <= spare_ticks;
 }
 
 static void show_move(uint8_t from, uint8_t to) {

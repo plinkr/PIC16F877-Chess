@@ -7,7 +7,16 @@
 
 static uint32_t node_limit, random_state;
 
-uint8_t time_up(void) { return nodes >= node_limit; }
+// 'node_limit' is for the average time of the level. In a single move, the last
+// level can use more or less.
+uint8_t time_up(void) {
+#ifdef MEAN_TICKS
+    if (level == LEVELS)
+        return (uint64_t)nodes * MEAN_TICKS >=
+               (uint64_t)node_limit * (TOP_TICKS - spare_ticks);
+#endif
+    return nodes >= node_limit;
+}
 
 uint8_t random_byte(void) {
     random_state = random_state * 1103515245 + 12345;
@@ -15,6 +24,15 @@ uint8_t random_byte(void) {
 }
 
 uint8_t match_levels(void) { return LEVELS; }
+
+// The time that a level takes on average, in the units of LEVEL_TICKS.
+uint8_t match_ticks(uint8_t of_level) {
+#ifdef MEAN_TICKS
+    if (of_level == LEVELS)
+        return MEAN_TICKS;
+#endif
+    return LEVEL_TICKS[of_level - 1];
+}
 
 void match_new_game(uint8_t new_level, uint32_t seed) {
     level = new_level;

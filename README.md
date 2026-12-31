@@ -6,7 +6,8 @@ port. The circuit runs in [SimulIDE](https://github.com/Arcachofo/SimulIDE-dev).
 
 ![The circuit during a game](docs/circuit.png)
 
-You can play either side. The PIC answers in up to 10 seconds, depending on the level.
+You can play either side. At the hardest level, the PIC answers in 10 seconds on average and in 18 at
+most. The other levels are faster.
 
 You can [play it in your browser](https://plinkr.github.io/PIC16F877-Chess/). The
 [web version](web/README.md) runs the same firmware in an emulator, and at its fast speed level 3 thinks
@@ -84,7 +85,7 @@ You can set `XC8_DIR` instead, or have `xc8-cc` in `PATH`. `XC8_DFP` overrides t
 device pack. The result is `main.hex`. The script also copies the opening book to
 `Chess_PIC16F877.sim2`, because SimulIDE does not load the EEPROM from `main.hex`.
 
-The firmware uses 99% of the flash, 99.2% of the RAM and 96.9% of the EEPROM.
+The firmware uses 98% of the flash, 99.5% of the RAM and 96.9% of the EEPROM.
 
 ## Tests
 
@@ -130,7 +131,8 @@ To measure whether a change makes the engine stronger, see [Measuring the streng
 
 The search is an iterative deepening alpha-beta with aspiration and null windows, late move reductions,
 null move, futility pruning, killer moves and a quiescence search. It visits about 2,900 positions per
-second.
+second. At level 3 it stops early if the best move does not change for several iterations, or if the
+position is lost, which leaves more time for the other moves.
 
 The evaluation is the value of each piece on each square, with a set of tables for the opening, one for
 the middlegame and one for the endgame. The PIC chooses the set before each search. If you only have
@@ -140,7 +142,8 @@ fails to find the mate.
 Three limits of the chip shape the code:
 
 - **RAM.** There are no move lists and no transposition table. The generator finds the move that comes
-  after the last one tried, and the search keeps 12 bytes per ply.
+  after the last one tried, and the search keeps 12 bytes per ply. It finds the repetitions inside its
+  own line by comparing the last moves.
 - **Hardware stack.** Calls can only nest 8 levels, so the search is a loop, not a recursive function.
   `build.sh` fails if the C code goes over that depth, but it does not see the calls inside `gen.S`.
   `tests/play.c` does.

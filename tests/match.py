@@ -2,7 +2,7 @@
 """Measure the strength of the engine with games on a PC. See strength.md.
 
 The PC and the PIC choose the same move for the same number of nodes, so each
-version plays with the nodes that the PIC searches in its thinking time. That
+version plays with the nodes that the PIC searches in its average time. That
 number comes from the cycles that the version takes in the emulator.
 """
 
@@ -235,8 +235,7 @@ class Engine:
         self.mv_to: ctypes.c_uint8 = ctypes.c_uint8.in_dll(self.lib, "mv_to")
 
     def ticks(self) -> int:
-        table = (ctypes.c_uint8 * self.levels).in_dll(self.lib, "LEVEL_TICKS")
-        return bytes(table)[self.level - 1]
+        return cast("int", self.lib.match_ticks(self.level))
 
     def board(self) -> bytes:
         return bytes(self.cells)

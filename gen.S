@@ -86,7 +86,7 @@ CAPT    equ LASTT               ; what goes in st_captured
 TOIDX   equ LASTK
 NODE    equ BESTK               ; F_CHECK is also set if the king needs a full test
 TOSQ    equ EPMASK
-PAIR    equ FLAGS               ; the entry of TABLE_LINES. make() and checked() destroy MORE_CAPTURES
+PAIR    equ FLAGS               ; the entry of TABLE_LINES. make() and checked() destroy the flags
 
 ; st_captured, as in engine.c.
 #define F_PROMOTION 5
@@ -97,17 +97,20 @@ SPECIAL equ COLORS              ; castling, en passant and null move
 #define WHITE_MOVES   SIDE,3
 #define WHITE_ATTACKS ABY,3
 
+; Only quiet moves use WANT_BETTER and WANT_WORSE, so the captures have other flags in the same bits.
 #define PASSED        FLAGS,0   // the scan is past the last move returned
 #define ONLY_GOOD     FLAGS,1
+#define ONLY_BAD      FLAGS,2   // with ONLY_GOOD, to do the opposite
 #define WANT_BETTER   FLAGS,2
 #define WANT_WORSE    FLAGS,3
-#define ONE_CAPTURE   FLAGS,4   // engine.c also reads the next one
+#define SOME_BAD      FLAGS,3   // engine.c reads this one and MORE_CAPTURES
+#define ONE_CAPTURE   FLAGS,4
 #define MORE_CAPTURES FLAGS,5
 #define FOUND         FLAGS,6
 #define MATCHING      FLAGS,7
 FILTERS equ 0x0C                ; WANT_BETTER and WANT_WORSE, the same bits as in the mode
 
-    GLOBAL _gen, _attacked_asm, _value_asm, _make, _unmake, _checked, _hash_board, _init_border
+    GLOBAL _is_new, _gen, _attacked_asm, _value_asm, _make, _unmake, _checked, _hash_board, _init_border
     GLOBAL _border_top, _border_end
     SIGNAT _gen,4217
     SIGNAT _attacked_asm,89
@@ -115,6 +118,7 @@ FILTERS equ 0x0C                ; WANT_BETTER and WANT_WORSE, the same bits as i
     SIGNAT _make,4217
     SIGNAT _unmake,89
     SIGNAT _checked,89
+    SIGNAT _is_new,89
     SIGNAT _hash_board,89
     SIGNAT _init_border,89
 
@@ -936,6 +940,49 @@ unmake_castling:
     movwf INDF
     return
 
+; See is_new() in engine.c. Any value other than 0 means that the position is new.
+_is_new:
+    BANK3
+    movlw 3
+    subwf PLY,w
+    btfss CARRY
+    retlw 1
+    movlw STFROM
+    addwf PLY,w
+    movwf FSR
+    CALL(is_undone)
+    btfss ZERO
+    return
+    movlw low(STFROM+1-STCAP)
+    addwf FSR,f
+; Returns 0, and Z, if the move at FSR in st_from takes back the one of two plies before, and none of them is
+; a capture, a promotion or a null move. Leaves FSR in st_captured, two plies before.
+is_undone:
+    movf INDF,w
+    movwf TMP
+    movlw STTO-STFROM-2
+    addwf FSR,f
+    movf INDF,w
+    xorwf TMP,f
+    incf FSR,f
+    incf FSR,f
+    movf INDF,w
+    movwf KEY
+    movlw low(STFROM-STTO-2)
+    addwf FSR,f
+    movf INDF,w
+    xorwf KEY,w
+    iorwf TMP,f
+    movlw STCAP-STFROM+2
+    addwf FSR,f
+    movf INDF,w
+    decf FSR,f
+    decf FSR,f
+    iorwf INDF,w
+    andlw 0x3F                  ; without F_NULL_WINDOW and F_REDUCED
+    iorwf TMP,w
+    return
+
 ; Quiet moves use subroutines, which are slower than the macros of the captures but take much less
 ; flash. The subroutines set FOUND when the generator has to return.
 STOP_IF_FOUND MACRO
@@ -1463,7 +1510,9 @@ offer_test:
 offer_even:
     movf ASQ,w
     movwf FSR
+    btfss ONLY_BAD
     GOTO(offer_accept)
+    return
 offer_minor:
     movlw 7
     andwf INDF,w
@@ -1474,6 +1523,9 @@ offer_minor:
 offer_reject:
     movf ASQ,w
     movwf FSR
+    btfsc ONLY_BAD
+    GOTO(offer_accept)
+    bsf SOME_BAD
     return
 
 ; Calls 'own' for the pieces with this color bit, two rows per pass, skipping the OFF cells.
@@ -1530,10 +1582,14 @@ gen_noep:
     andwf TMP,w
     btfsc TMP,4
     GOTO(caps_good)
+    btfsc TMP,5
+    GOTO(caps_bad)
     btfsc ZERO
     GOTO(caps_start)
     PAGESEL quiet_start
     GOTO(quiet_start)
+caps_bad:
+    bsf ONLY_BAD
 caps_good:
     bsf ONLY_GOOD
 caps_start:

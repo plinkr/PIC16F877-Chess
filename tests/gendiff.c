@@ -175,7 +175,8 @@ int main(int argc, char** argv) {
     dup2(out, 1);
     int g = find("gen"), at = find("attacked_asm");
     int val = find("value_asm"), hash = find("hash_board");
-    long pos = 0, moves = 0;
+    int fresh = find("is_new");
+    long repeats = 0, pos = 0, moves = 0;
     srand(1);
     for (int game = 0; game < 400; game++) {
         game_init();
@@ -184,16 +185,16 @@ int main(int argc, char** argv) {
             int cnt = 0;
             uint8_t chk = checked();
             phase = rand() % 3;
-            for (int m = 0; m < 5; m++) {
-                static const uint8_t MODES[5] = {
-                    G_CAPS, G_QUIET, G_BETTER, G_WORSE, G_GOOD};
+            for (int m = 0; m < 6; m++) {
+                static const uint8_t MODES[6] = {
+                    G_CAPS, G_QUIET, G_BETTER, G_WORSE, G_GOOD, G_BAD};
                 uint8_t mode = MODES[m];
                 if (mode == G_GOOD) {
                     mode |= rand() % 7;
                     if ((mode & 7) == KING)
                         mode = G_GOOD;
                 }
-                int no_more = 0, is_caps = !mode || (mode & G_GOOD);
+                int no_more = 0, is_caps = !mode || (mode & (G_GOOD | G_BAD));
                 mv_from = NONE;
                 for (;;) {
                     uint8_t f = mv_from, t = mv_to, r1, r2, f1, t1;
@@ -215,6 +216,9 @@ int main(int argc, char** argv) {
                         show();
                         return 1;
                     }
+                    if (mode & G_GOOD &&
+                        !!(ram[ASM_WORK + 4] & 8) != g_some_bad)
+                        fail("SOME_BAD");
                     if (!r1)
                         break;
                     if (m < 2) {
@@ -233,6 +237,20 @@ int main(int argc, char** argv) {
                 mv_to = list[k][1];
                 check_make(chk || rand() % 4 == 0 ? F_CHECK : rand() % 3);
             }
+            for (int k = 0; k < 20; k++) {
+                ply = rand() % MAXPLY;
+                for (int i = 0; i < MAXPLY; i++) {
+                    // Few values, or it would never go back and forth.
+                    st_from[i] = rand() % 2 + 2 * (i & 1);
+                    st_to[i] = rand() % 2 + 2 * (i & 1);
+                    st_captured[i] = rand() % 6 ? F_NULL_WINDOW : rand();
+                }
+                int r = call(fresh, 0);
+                repeats += !r;
+                if (!!r != is_new())
+                    fail("is_new()");
+            }
+            ply = 0;
             hash_board();
             call(hash, 0);
             if (memcmp(ram + ASM_WORK, &board_hash, 2))
@@ -287,6 +305,8 @@ int main(int argc, char** argv) {
                 break;
         }
     }
+    if (!repeats)
+        fail("is_new() is not tested");
     printf("OK: %ld positions, %ld moves, %.0f cycles per call\n", pos, moves,
            (double)asm_cycles / asm_calls);
     return 0;

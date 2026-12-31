@@ -4,8 +4,8 @@
 Pixels are 0 = square background, 1 = gray (antialiasing), 2 = white, 3 = black.
 
 Only rows FIRST_ROW to LAST_ROW are stored. Every piece except the knight is stored as its left
-half and mirrored when drawn. Pixels are packed as 4-bit runs: 2 bits of color and a 2-bit index
-into RUNS. draw_sprite() in main.c is the decoder.
+half and mirrored when drawn. Pixels are packed as 4-bit runs, each one an index into CODES.
+draw_sprite() in main.c is the decoder.
 """
 
 import os
@@ -25,10 +25,16 @@ PAD = 1
 ORDER = "PNBRQKpnbrqk"
 FIRST_ROW, LAST_ROW = 5, 26
 KNIGHT_COL, KNIGHT_W = 3, 22
-# These four lengths give the smallest data for this font.
-RUNS = (1, 2, 3, 6)
+# The color and the length of each run. The color ABOVE copies the pixels of the row above. These 16
+# gave the smallest data for this font, after trying random changes. Colors 0 to 3 need a run of 1, or
+# encode() can find no way to store a sprite.
+ABOVE = 4
+CODES = (
+    *((0, 1), (0, 3), (0, 7), (1, 1), (1, 2), (2, 1), (2, 3), (2, 5)),
+    *((3, 1), (3, 2), (3, 3), (3, 7), (4, 2), (4, 5), (4, 8), (4, 12)),
+)
 # Only what the messages in main.c use. draw_char() draws 0 as O.
-LETTERS = "12345678abcdefghACDEGHIKLMNOPRSTUVY"
+LETTERS = "12345678abcdefghACEGHIKLMNOPRSTUVY"
 LETTER_ROWS = 7
 GLYPHS = "♙♘♗♖♕♔♟♞♝♜♛♚"
 
@@ -70,21 +76,25 @@ def sprite(char: str, font: ImageFont.FreeTypeFont) -> Pixels:
     return out
 
 
-def encode(pixels: list[int]) -> list[int]:
-    """Return the shortest list of runs, each one color << 2 | index into RUNS."""
+def encode(pixels: list[int], width: int) -> list[int]:
+    """Return the shortest list of runs, as indexes into CODES."""
+    n = len(pixels)
+    above = [0] * width + pixels
+    # The number of runs from each pixel to the end, and the first of them.
+    best = [(0, 0)] * (n + 1)
+    for i in range(n - 1, -1, -1):
+        options: list[tuple[int, int]] = []
+        for code, (color, length) in enumerate(CODES):
+            end = i + length
+            wanted = above[i:end] if color == ABOVE else [color] * length
+            if end <= n and pixels[i:end] == wanted:
+                options.append((best[end][0] + 1, code))
+        best[i] = min(options)
     out: list[int] = []
     i = 0
-    while i < len(pixels):
-        j = i
-        while j < len(pixels) and pixels[j] == pixels[i]:
-            j += 1
-        best: list[list[int]] = [[]]
-        for n in range(1, j - i + 1):
-            best.append(
-                min((best[n - r] + [k] for k, r in enumerate(RUNS) if r <= n), key=len)
-            )
-        out += [pixels[i] << 2 | k for k in best[j - i]]
-        i = j
+    while i < n:
+        out.append(best[i][1])
+        i += CODES[best[i][1]][1]
     return out
 
 
@@ -111,7 +121,11 @@ def main() -> None:
         f"#define KNIGHT_COL {KNIGHT_COL}",
         f"#define KNIGHT_W {KNIGHT_W}",
         "",
-        "static const uint8_t RUNS[4] = {" + ",".join(map(str, RUNS)) + "};",
+        f"#define ABOVE {ABOVE}",
+        "// Color << 4 | length",
+        "static const uint8_t CODES[16] = {"
+        + ",".join(f"0x{color << 4 | length:02X}" for color, length in CODES)
+        + "};",
         "",
     ]
     data: list[int] = []
@@ -124,12 +138,14 @@ def main() -> None:
         s = s[FIRST_ROW : LAST_ROW + 1]
         if name in "Nn":
             cut = s[:, KNIGHT_COL : KNIGHT_COL + KNIGHT_W]
+            width = KNIGHT_W
             assert np.count_nonzero(cut) == np.count_nonzero(s), name
         else:
             cut = s[:, : SIZE // 2]
+            width = SIZE // 2
             changed = np.count_nonzero(s - s[:, ::-1]) // 2
             print(f"{name}: {changed} pixels change when mirrored")
-        runs = encode([int(p) for p in cut.flat])
+        runs = encode([int(p) for p in cut.flat], width)
         if len(runs) & 1:
             runs.append(0)
         offsets.append(len(data))

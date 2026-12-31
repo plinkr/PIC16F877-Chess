@@ -29,7 +29,7 @@ async function setup(seed = 1) {
     else if (message.type === "reset") pic.reset();
     else pic[message.type](message.key);
   });
-  const run = (cycles = 60 * CLOCK) => {
+  const run = (cycles = 90 * CLOCK) => {
     const end = pic.cycles + cycles;
     while (!pic.idle && pic.cycles < end)
       for (const line of pic.run(100_000)) {
@@ -128,16 +128,17 @@ test("a fast emulator gives extra time to the top level", async () => {
     finish();
     return game.lastThink.cycles / CLOCK;
   };
+  // This move takes from 6 to 18 seconds, or 4 times that with the extra time.
   pic.extraTime = 4;
   game.start("w");
   let time = think();
-  assert.ok(time > 38 && time < 44, `${time} seconds at level 3`);
+  assert.ok(time > 24 && time < 76, `${time} seconds at level 3`);
 
   // Undo brings back the timer of the saved state, but not its speed.
   pic.extraTime = 1;
   game.undo();
   time = think();
-  assert.ok(time > 9 && time < 12, `${time} seconds without extra time`);
+  assert.ok(time > 6 && time < 19, `${time} seconds without extra time`);
 
   pic.extraTime = 4;
   game.undo();
@@ -147,7 +148,7 @@ test("a fast emulator gives extra time to the top level", async () => {
   game.undo();
   game.setLevel(3);
   time = think();
-  assert.ok(time > 38 && time < 44, `${time} seconds back at level 3`);
+  assert.ok(time > 24 && time < 76, `${time} seconds back at level 3`);
 });
 
 test("undo goes back to the same position of the PIC", async () => {
@@ -243,7 +244,7 @@ test("the PIC thinks ahead at the real speed", async () => {
   assert.ok(!pic.thinkingAhead);
 
   pic.aheadLimit = Infinity;
-  run(15 * CLOCK);
+  run(20 * CLOCK); // more than the longest move takes
   assert.ok(game.canMove && pic.thinkingAhead);
 
   // It answers at once to the move that it expects.

@@ -48,7 +48,9 @@ static int16_t st_score[MAXPLY] AT(0x1C0);
 // The deepest ply does not push these.
 static uint8_t st_node[MAXPLY - 1] AT(0xD0);
 // Entry ply + 1 is the alpha of ply. Entry 0 gives the beta of the root.
-static int16_t st_alpha[MAXPLY] AT(0xA0);
+// main.c also draws the pieces with it, so nothing here can be needed between
+// two searches.
+int16_t st_alpha[MAXPLY] AT(0xA0);
 // The PIC keeps this one in the border of the board, below the last row. The
 // values have no color bits and are never 0, as gen.S needs.
 static uint8_t st_move_count[MAXPLY - 1] AT(0x117 + SQ_END);
@@ -78,6 +80,9 @@ static uint8_t killer_to[MAXPLY] AT(0xC4);
 #define PH_LATE 0x50
 #define PH_NULL 0x60
 #define PH_MASK 0x70
+// The captures that lose material, after all the other moves. It has the bit of
+// PH_QUIET, so they are reduced too.
+#define PH_BAD 0x70
 #define F_CHECK 0x80
 
 #define U(x) ((uint8_t)(x))
@@ -91,8 +96,8 @@ static const uint8_t DIR_FIRST[7] = {0, 0, 0, 8, 8, 12, 8};
 static const uint8_t DIR_LAST[7] = {0, 0, 8, 16, 12, 16, 16};
 #endif
 
-// Modes of gen(). Their bits mean 0 = quiet, 1 = match, 2 = better, 3 = worse;
-// gen.S relies on them.
+// Modes of gen(). Their bits mean 0 = quiet, 1 = match, 2 = better, 3 = worse,
+// 4 = good, 5 = bad; gen.S relies on them.
 //   G_CAPS    next capture or promotion, from the most valuable victim down
 //   G_QUIET   next quiet move
 //   G_MATCH   whether mv_from-mv_to exists, ignoring checks
@@ -100,12 +105,14 @@ static const uint8_t DIR_LAST[7] = {0, 0, 8, 16, 12, 16, 16};
 //   G_WORSE   next quiet move that does not raise it
 //   G_GOOD    like G_CAPS, without the captures that lose material. The type of
 //             a victim can be added: it and the less valuable ones are skipped
+//   G_BAD     like G_CAPS, with only the captures that lose material
 #define G_CAPS 0
 #define G_QUIET 1
 #define G_MATCH 2
 #define G_BETTER 5
 #define G_WORSE 9
 #define G_GOOD 0x10
+#define G_BAD 0x20
 
 #define IS_LAST_RANK(sq) ((sq) < 8 || (sq) >= 70)
 
@@ -121,6 +128,7 @@ extern uint8_t make(uint8_t flags);
 extern void unmake(void);
 extern uint8_t checked(void);
 extern void hash_board(void);
+extern uint8_t is_new(void);
 extern void init_border(void);
 // The cells above the board that are not registers, and the one that ends the
 // scan of the board: see init_border() in gen.S.
@@ -129,8 +137,9 @@ uint8_t border_end AT(0x70);
 #define BORDER 7 // the value that init_border() gives to the first cells
 #define board_hash (*(uint16_t*)asm_work)
 extern uint8_t value_asm(uint8_t pc);
-// The flag of the same name in gen.S.
+// The flags of the same names in gen.S.
 #define MORE_CAPTURES (asm_work[4] & 0x20)
+#define SOME_BAD (asm_work[4] & 0x08)
 static uint8_t value(uint8_t pc, uint8_t sq) {
     asm_sq = sq;
     return value_asm(pc);
@@ -188,9 +197,10 @@ static uint8_t attacked(uint8_t sq, uint8_t by) {
 }
 
 static uint8_t g_mode, g_last_from, g_last_to, g_last_key, g_min_key,
-    g_best_key, g_passed, g_from, g_captures;
+    g_best_key, g_passed, g_from, g_captures, g_some_bad;
 
 #define MORE_CAPTURES (g_captures > 1)
+#define SOME_BAD g_some_bad
 
 // Whether a piece takes a cheaper, defended one. Types are in order of value,
 // but a bishop for a knight is an even trade.
@@ -213,7 +223,11 @@ static void offer(uint8_t to, uint8_t key) {
     if (key <= g_min_key)
         return;
     if (key > g_best_key) {
-        if ((g_mode & G_GOOD) && loses(to, key))
+        if ((g_mode & G_GOOD) && loses(to, key)) {
+            g_some_bad = 1;
+            return;
+        }
+        if (g_mode == G_BAD && !loses(to, key))
             return;
         g_best_key = key;
         mv_from = g_from;
@@ -239,7 +253,10 @@ static uint8_t gen(uint8_t mode) {
     uint8_t mine = side, opp = side ^ COLORS;
 
     g_min_key = 0;
-    if (mode & G_GOOD) {
+    if (mode == G_BAD) {
+        g_mode = G_BAD;
+        mode = G_CAPS;
+    } else if (mode & G_GOOD) {
         g_min_key = mode & 7;
         mode = G_CAPS;
         g_mode = G_GOOD;
@@ -251,6 +268,7 @@ static uint8_t gen(uint8_t mode) {
     g_last_key = 7;
     g_passed = 0;
     g_captures = 0;
+    g_some_bad = 0;
     sq = 0;
     if (mv_from == NONE) {
         g_passed = 1;
@@ -594,6 +612,24 @@ static void unmake(void) {
     }
 }
 
+// Whether the position after the last move is new in this line of the search: 0
+// if the last two moves of both sides only go back and forth.
+static uint8_t is_new(void) {
+    uint8_t p = ply;
+    if (p < 3)
+        return 1;
+    do {
+        if (st_from[p] != st_to[p - 2] || st_to[p] != st_from[p - 2])
+            return 1;
+        // A capture or a promotion cannot be undone, and a null move is marked
+        // as SPECIAL.
+        if ((st_captured[p] | st_captured[p - 2]) & (0x1F | F_PROMOTION))
+            return 1;
+        p--;
+    } while (p != (uint8_t)(ply - 2));
+    return 0;
+}
+
 static uint16_t board_hash;
 
 // Leaves in board_hash a hash of the position.
@@ -667,8 +703,11 @@ uint8_t last_depth;
 #define COUNT_NODE()
 #endif
 
-// The first move of a node adds 1. More than 3 moves are not told apart.
+// Each move of a node adds 1. More than 3 moves are not told apart.
 #define NO_MOVES 0x20
+#define MOVES (move_count & 3)
+// G_GOOD left out some capture, so the node needs PH_BAD.
+#define HAS_BAD 0x40
 
 // Margins in units of 5 centipawns.
 #define REVERSE_FUTILITY_1 24
@@ -694,6 +733,11 @@ static uint8_t hopeless_victim(void) {
         return ROOK;
     return QUEEN;
 }
+
+// Whether the window has no room between alpha and beta. The low bytes are
+// enough, except for rare windows such as 257. The other nodes are few and
+// decide the move, so they skip the null move, futility and reductions.
+#define NULL_WINDOW() ((uint8_t)((uint8_t)beta - (uint8_t)alpha) == 1)
 
 static void undo_null(void) {
     ec = st_ec[ply];
@@ -727,11 +771,12 @@ enter: // a node with some depth left
         if (ph) {
             if (ply < MAXPLY - 4)
                 node++;
-        } else {
+        } else if (NULL_WINDOW()) {
             if (node <= 2) {
-                if (score -
-                        (node == 1 ? REVERSE_FUTILITY_1 : REVERSE_FUTILITY_2) >=
-                    beta) {
+                v = score - REVERSE_FUTILITY_1;
+                if (node == 2)
+                    v -= REVERSE_FUTILITY_2 - REVERSE_FUTILITY_1;
+                if (v >= beta) {
                     v = beta;
                     goto leave;
                 }
@@ -778,6 +823,8 @@ next:
             goto descend;
         goto count_leaf;
     }
+    if ((node & PH_MASK) == PH_BAD)
+        goto bad_again;
     if (node & PH_QUIET) // or PH_LATE
         goto quiet_again;
     ph = node & PH_MASK;
@@ -797,7 +844,10 @@ next:
             mv_from == killer_from[0] && mv_to == killer_to[0])
             mv_from = NONE;
     caps_again:
-        if (gen(G_CAPS)) {
+        ph = gen(ply ? G_GOOD : G_CAPS);
+        if (SOME_BAD)
+            move_count |= HAS_BAD;
+        if (ph) {
             // Saves a scan of the board that would find nothing.
             if (!MORE_CAPTURES)
                 node += PH_NO_CAPS - PH_CAPS;
@@ -811,11 +861,15 @@ next:
     if (ph == PH_NO_CAPS) {
         node = (node & U(~PH_MASK)) | PH_KILLER;
         if (ply) {
-            if (depth_left <= 2 && !(node & F_CHECK) &&
-                score + (depth_left == 1 ? FUTILITY_1 : FUTILITY_2) <= alpha) {
-                if (move_count == NO_MOVES)
-                    move_count++; // skipped moves are not a stalemate
-                goto done;
+            if (depth_left <= 2 && NULL_WINDOW() && !(node & F_CHECK)) {
+                v = score + FUTILITY_1;
+                if (depth_left == 2)
+                    v += FUTILITY_2 - FUTILITY_1;
+                if (v <= alpha) {
+                    if (!MOVES)
+                        move_count++; // skipped moves are not a stalemate
+                    goto done;
+                }
             }
             mv_from = killer_from[ply];
             if (mv_from != NONE) {
@@ -836,8 +890,8 @@ quiet_again:
             goto done;
         // Skipping these at depth 1 wins more games than searching them. At
         // depth 2 too, if the position is not already better than alpha.
-        if ((depth_left == 1 || (depth_left == 2 && score <= alpha)) &&
-            move_count != NO_MOVES && ply && !(node & F_CHECK))
+        if ((depth_left == 1 || (depth_left == 2 && score <= alpha)) && MOVES &&
+            ply && !(node & F_CHECK))
             goto done;
         node |= PH_LATE;
         mv_from = NONE;
@@ -848,14 +902,15 @@ quiet_again:
 
 play:
     ph = node;
-    // The next node will be a leaf: see F_REDUCED.
-    if (depth_left == 2 && (node & PH_QUIET) && move_count >= NO_MOVES + 2 &&
+    // The next node will be a leaf: see F_REDUCED. With an open window it is
+    // not reduced, but make() skips the same moves.
+    if (depth_left == 2 && (node & PH_QUIET) && (move_count & 2) &&
         !(node & F_CHECK))
         ph = 1;
     ph = make(ph);
     if (!ph)
         goto look_at_time; // there can be many illegal moves in a row
-    if (move_count != NO_MOVES + 3)
+    if (MOVES != 3)
         move_count++;
     if (ph != 1) {
     count_leaf:
@@ -870,9 +925,9 @@ play:
     if (ply == 0 && bare_king)
         score += (uint8_t)(king_distance() << 1);
     depth_left--;
-    if (depth_left && move_count != NO_MOVES + 1) {
+    if (depth_left && MOVES != 1) {
         st_captured[ply] |= F_NULL_WINDOW;
-        if (move_count == NO_MOVES + 3 && (node & PH_QUIET) &&
+        if (MOVES == 3 && (node & PH_QUIET) && NULL_WINDOW() &&
             !(node & F_CHECK)) {
             st_captured[ply] |= F_REDUCED;
             depth_left--;
@@ -917,6 +972,9 @@ push: // searches the position on the board from v to -alpha
             v = -score;
             goto back;
         }
+    } else if (!is_new()) {
+        v = 0;
+        goto back;
     }
     st_node[ply] = node;
     st_move_count[ply] = move_count;
@@ -936,7 +994,14 @@ push: // searches the position on the board from v to -alpha
     goto quiescence;
 
 done:
-    if (move_count != NO_MOVES)
+    if (move_count & HAS_BAD) {
+        node |= PH_BAD;
+        mv_from = NONE;
+    bad_again:
+        if (gen(G_BAD))
+            goto play;
+    }
+    if (MOVES)
         v = alpha;
     else
         v = (node & F_CHECK) ? -MATE + ply : 0;
@@ -986,7 +1051,7 @@ back: // v is the score of the last move
         best_to = mv_to;
     }
     if (alpha >= beta) {
-        if ((node & PH_MASK) >= PH_KILLER) {
+        if ((node & PH_MASK) >= PH_KILLER && (node & PH_MASK) != PH_BAD) {
             killer_from[ply] = mv_from;
             killer_to[ply] = mv_to;
         }
@@ -1086,10 +1151,11 @@ void game_init(void) {
     init_border();
 #endif
     for (i = 0; i != 8; i++) {
-        bd[i] = BLACK | BACK_RANK[i];
+        uint8_t type = BACK_RANK[i];
+        bd[i] = BLACK | type;
         bd[SQ(1, 0) + i] = BLACK | PAWN;
         bd[SQ(6, 0) + i] = WHITE | PAWN;
-        bd[SQ(7, 0) + i] = WHITE | BACK_RANK[i];
+        bd[SQ(7, 0) + i] = WHITE | type;
     }
     side = WHITE;
     book_pos = 0;
@@ -1186,17 +1252,28 @@ uint8_t game_state(void) {
     return chk ? ST_MATE : ST_DRAW;
 }
 
-// Easy, normal and hard. Depth 1 does not see a stalemate, and gives one away
-// in many won games.
+// Easy, normal and hard.
 const uint8_t LEVEL_TICKS[LEVELS] = {10, 29, TOP_TICKS};
-static const uint8_t LEVEL_DEPTH[LEVELS] = {2, 4, 15};
+// Of the last level. The others have 2 and 4: depth 1 does not see a stalemate,
+// and gives one away in many won games.
+#define TOP_DEPTH 15
 __persistent uint8_t level;
 
 uint8_t think_mode;
 static uint8_t think_depth; // the depth that comes next
+static uint8_t same_best;   // iterations in a row with the same best move
+uint8_t spare_ticks;
+
+// The last level stops early when more time is not likely to change the move,
+// and also in a lost position. Not in a won one: there it drew games that it
+// could win. After a change here, measure MEAN_TICKS again, because
+// tests/match.py needs it to give two versions the same time.
+#define SPARE_IF_STABLE 108
+#define SPARE_IF_LOST 134
+#define LOST (-60) // units of 5 centipawns
 
 void think(void) {
-    uint8_t d, i, max = LEVEL_DEPTH[level - 1];
+    uint8_t d, i, max = (uint8_t)(level << 1);
     int16_t low;
 
     if (book_pos != NONE) {
@@ -1209,8 +1286,8 @@ void think(void) {
     }
     refresh();
     // The depth of the weaker levels is not enough to find the mate.
-    if (bare_king)
-        max = LEVEL_DEPTH[LEVELS - 1];
+    if (bare_king || level == LEVELS)
+        max = TOP_DEPTH;
     // At depth 1 there is nothing to go on with.
     if (!(think_mode & TM_RESUME) || think_depth == 1) {
         for (i = 0; i != MAXPLY; i++)
@@ -1219,6 +1296,7 @@ void think(void) {
         // piece on cell 8, so the caller knows that it is not a move.
         best_from = (think_mode & TM_PLAYER) ? 8 : NONE;
         think_depth = 1;
+        spare_ticks = 0;
     }
     low = -INF;
     beta = INF;
@@ -1226,6 +1304,8 @@ void think(void) {
         alpha = low;
         if (search(think_depth))
             break;
+        if (killer_from[0] != best_from || killer_to[0] != best_to)
+            same_best = 0;
         killer_from[0] = best_from;
         killer_to[0] = best_to;
         if (alpha <= low || alpha >= beta) {
@@ -1237,6 +1317,16 @@ void think(void) {
 #if !defined(__XC8) || defined(STATS)
         last_depth = think_depth;
 #endif
+        same_best++;
+        // With only TM_PLAYER, main() gives it a few ticks, and none to spare.
+        if (level == LEVELS && think_mode != TM_PLAYER) {
+            i = 0;
+            if (same_best >= 4)
+                i = SPARE_IF_STABLE;
+            if (alpha < LOST)
+                i = SPARE_IF_LOST;
+            spare_ticks = i;
+        }
         think_depth++;
         // The score changes little from one depth to the next, and the search
         // is faster if it only looks for scores near the last one.

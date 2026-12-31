@@ -59,8 +59,14 @@ extern uint8_t think_mode;
 
 #define LEVELS 3
 extern __persistent uint8_t level; // 1 to LEVELS; startup does not clear it
-extern const uint8_t LEVEL_TICKS[LEVELS]; // thinking time, in units of 0.1 s
-#define TOP_TICKS 95                      // of the last level
+extern const uint8_t LEVEL_TICKS[LEVELS]; // longest time, in units of 0.1 s
+// What the last level takes at most, and on average.
+#define TOP_TICKS 171
+#define MEAN_TICKS 95
+
+// How many of its ticks the last level leaves unused. It changes during the
+// search, so time_up() has to read it every time.
+extern uint8_t spare_ticks;
 
 // The program that uses the engine provides these two. The search calls
 // time_up() at every node, once it has a move, and stops when it returns 1.

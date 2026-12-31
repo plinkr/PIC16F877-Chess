@@ -8,8 +8,9 @@ export const CLOCK = 5_000_000; // instruction cycles per second
 const TIMER_WRAP = 1 << 19; // cycles
 const EEPROM = 0x2100; // where the firmware file has it, one byte per word
 const TOP_LEVEL = 3; // also the one after power-up
-export const THINKING_TIME = 10; // seconds of the chip, at the top level
-const LONGEST_WAIT = 3; // seconds
+// Seconds of the chip, at the top level, on average. A move can take up to 18.
+export const THINKING_TIME = 10;
+const LONGEST_WAIT = 3; // seconds, also on average
 
 // How many times its normal time the PIC can think without a long wait, in an
 // emulator that is 'speed' times faster than the chip.

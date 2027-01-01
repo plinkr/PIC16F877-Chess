@@ -172,13 +172,14 @@ Then run `build.sh`, which puts the new book in `main.hex` and in the circuit.
 
 These figures are on the CCRL Blitz scale, which rates engines, and are not comparable with FIDE or
 Lichess ratings. They come from games on a PC, with the number of positions that the PIC searches in the
-time of each level, against Stockfish 19 limited with `UCI_Elo`. Level 3 scored 71% against 1700,
-52% against 1900, 41% against 2100 and 30% against 2300, in 500 games each. Expect an error of about
+time of each level, against Stockfish 19 limited with `UCI_Elo`. Level 3 scored 73% against 1700,
+56% against 1900, 45% against 2100 and 31% against 2300, in 500 games each. Expect an error of about
 150 points, and more in levels 1 and 2.
 
 At the fast speed of the web version, level 3 has up to 32 times as long to think. With 32 times, and
-also thinking in the turn of the player, it scored 75% against 2100 and 62% against 2300, in 200 games
-each. That is about 240 points more than the chip, whose figures do not count the turn of the player.
+also thinking in the turn of the player, an earlier version of the engine scored 75% against 2100 and
+62% against 2300, in 200 games each. That was about 240 points more than the same version on the chip,
+whose figures do not count the turn of the player.
 
 [Measuring the strength](tests/strength.md) explains how to repeat the games.
 

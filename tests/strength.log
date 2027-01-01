@@ -96,3 +96,17 @@
 2026-12-28  thinking in the turn of the opponent, 4 times the nodes if it guesses the move, vs v30chess with 4000 nodes, level 3: without it 1500 games +686 =228 -586, 53.3%, Elo difference +23 [+8, +39]; with it 1500 games +874 =183 -443, 64.4%, Elo difference +103 [+86, +120]; the change +80 +- 19 Elo
 2026-12-28  worktree, level 3 with 32 times its time and thinking in the turn of the opponent, 932384 nodes vs UCI_Elo 2100: 200 games +139 =20 -41, 74.5%, Elo difference +186 [+139, +240]
 2026-12-28  worktree, level 3 with 32 times its time and thinking in the turn of the opponent, 932384 nodes vs UCI_Elo 2300: 200 games +106 =34 -60, 61.5%, Elo difference +81 [+37, +128]
+2026-12-28  8408fea, level 1, 3067 nodes vs UCI_Elo 1320: 500 games +262 =22 -216, 54.6%, Elo difference +32 [+4, +61]
+2026-12-28  8408fea, level 1, 3067 nodes vs UCI_Elo 1500: 500 games +150 =19 -331, 31.9%, Elo difference -132 [-167, -99]
+2026-12-28  8408fea, level 1: about 1360 Elo
+2026-12-28  8408fea, level 2, 8894 nodes vs UCI_Elo 1320: 500 games +431 =12 -57, 87.4%, Elo difference +336 [+295, +387]
+2026-12-28  8408fea, level 2, 8894 nodes vs UCI_Elo 1500: 500 games +325 =20 -155, 67.0%, Elo difference +123 [+92, +156]
+2026-12-28  8408fea, level 2: about 1635 Elo
+2026-12-30  39bb2fa without its last fix and 8408fea vs v30chess with 4000 nodes, level 3: 8408fea 4000 games +1961 =582 -1457, 56.3%, Elo difference +44 [+34, +54]; 39bb2fa 4000 games +2221 =433 -1346, 60.9%, Elo difference +77 [+67, +88]; the change +33 +- 14 Elo
+2026-12-31  39bb2fa, level 3, 28580 nodes vs UCI_Elo 1700: 500 games +353 =21 -126, 72.7%, Elo difference +170 [+137, +206]
+2026-12-31  39bb2fa, level 3, 28580 nodes vs UCI_Elo 1900: 500 games +259 =41 -200, 55.9%, Elo difference +41 [+11, +72]
+2026-12-31  39bb2fa, level 3, 28580 nodes vs UCI_Elo 2100: 500 games +208 =36 -256, 45.2%, Elo difference -33 [-63, -5]
+2026-12-31  39bb2fa, level 3, 28580 nodes vs UCI_Elo 2300: 500 games +132 =48 -320, 31.2%, Elo difference -137 [-171, -106]
+2026-12-31  39bb2fa, level 3: about 2012 Elo
+2026-12-31  32f19d2, late quiet moves in open window nodes, vs 39bb2fa, level 3, equal time: 20000 games +8315 =3559 -8126, 50.5%, Elo difference +3 [-1, +7]. NOT CONCLUSIVE (0 vs 5 Elo)
+2027-01-01  32f19d2, late quiet moves in open window nodes, vs 39bb2fa, level 3, other openings, equal time: 13302 games +5584 =2368 -5350, 50.9%, Elo difference +6 [+1, +11]. BETTER (0 vs 5 Elo)

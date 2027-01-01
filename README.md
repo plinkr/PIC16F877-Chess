@@ -85,7 +85,7 @@ You can set `XC8_DIR` instead, or have `xc8-cc` in `PATH`. `XC8_DFP` overrides t
 device pack. The result is `main.hex`. The script also copies the opening book to
 `Chess_PIC16F877.sim2`, because SimulIDE does not load the EEPROM from `main.hex`.
 
-The firmware uses 98% of the flash, 99.5% of the RAM and 96.9% of the EEPROM.
+The firmware uses 99% of the flash, 99.5% of the RAM and 96.9% of the EEPROM.
 
 ## Tests
 
@@ -130,7 +130,7 @@ To measure whether a change makes the engine stronger, see [Measuring the streng
 | `web/` | [Web version](web/README.md): an emulator of the PIC and the page |
 
 The search is an iterative deepening alpha-beta with aspiration and null windows, late move reductions,
-null move, futility pruning, killer moves and a quiescence search. It visits about 2,900 positions per
+null move, futility pruning, killer moves and a quiescence search. It visits about 2,800 positions per
 second. At level 3 it stops early if the best move does not change for several iterations, or if the
 position is lost, which leaves more time for the other moves.
 

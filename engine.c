@@ -902,10 +902,9 @@ quiet_again:
 
 play:
     ph = node;
-    // The next node will be a leaf: see F_REDUCED. With an open window it is
-    // not reduced, but make() skips the same moves.
+    // The next node will be a leaf: see F_REDUCED.
     if (depth_left == 2 && (node & PH_QUIET) && (move_count & 2) &&
-        !(node & F_CHECK))
+        NULL_WINDOW() && !(node & F_CHECK))
         ph = 1;
     ph = make(ph);
     if (!ph)

@@ -80,9 +80,11 @@ static uint8_t killer_to[MAXPLY] AT(0xC4);
 #define PH_LATE 0x50
 #define PH_NULL 0x60
 #define PH_MASK 0x70
-// The captures that lose material, after all the other moves. It has the bit of
-// PH_QUIET, so they are reduced too.
+// The captures that lose material, after all the other moves.
 #define PH_BAD 0x70
+// Whether the phase is PH_QUIET or PH_LATE. PH_BAD and PH_NULL have the bit of
+// PH_QUIET too.
+#define IS_QUIET() ((node & 0x60) == PH_QUIET)
 #define F_CHECK 0x80
 
 #define U(x) ((uint8_t)(x))
@@ -708,6 +710,9 @@ uint8_t last_depth;
 #define MOVES (move_count & 3)
 // G_GOOD left out some capture, so the node needs PH_BAD.
 #define HAS_BAD 0x40
+// A node expected to fail high: it has a null window, and its parent is not one
+// of these. If its first moves do not do it, the late ones rarely will.
+#define IS_CUT 0x04
 
 // Margins in units of 5 centipawns.
 #define REVERSE_FUTILITY_1 24
@@ -768,6 +773,8 @@ enter: // a node with some depth left
     if (ply == 0) {
         node |= PH_FIRST;
     } else {
+        if (NULL_WINDOW() && !(st_move_count[ply - 1] & IS_CUT))
+            move_count |= IS_CUT;
         if (ph) {
             if (ply < MAXPLY - 4)
                 node++;
@@ -903,8 +910,8 @@ quiet_again:
 play:
     ph = node;
     // The next node will be a leaf: see F_REDUCED.
-    if (depth_left == 2 && (node & PH_QUIET) && (move_count & 2) &&
-        NULL_WINDOW() && !(node & F_CHECK))
+    if (depth_left == 2 && IS_QUIET() && (move_count & 2) && NULL_WINDOW() &&
+        !(node & F_CHECK))
         ph = 1;
     ph = make(ph);
     if (!ph)
@@ -926,10 +933,11 @@ play:
     depth_left--;
     if (depth_left && MOVES != 1) {
         st_captured[ply] |= F_NULL_WINDOW;
-        if (MOVES == 3 && (node & PH_QUIET) && NULL_WINDOW() &&
-            !(node & F_CHECK)) {
+        if (MOVES == 3 && IS_QUIET() && NULL_WINDOW() && !(node & F_CHECK)) {
             st_captured[ply] |= F_REDUCED;
             depth_left--;
+            if (depth_left >= 2 && (move_count & IS_CUT))
+                depth_left--;
         }
         v = ~alpha; // -(alpha + 1)
         goto push;
